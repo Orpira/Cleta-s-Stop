@@ -1,0 +1,661 @@
+/* Portada /juegos: la página entera toma el color del juego elegido (--game,
+   --on-game vienen de lib/games/catalog.ts). Las piezas que se tocan tienen
+   canto, como fichas de un juego de mesa, y se hunden al pulsarlas. */
+
+.pk {
+  --ink: #1f2a44;
+  --paper: #fffdf8;
+  min-height: 100vh;
+  background: var(--game);
+  color: var(--on-game);
+  transition: background-color 0.45s ease, color 0.45s ease;
+}
+
+.pk-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left));
+  display: grid;
+  gap: 18px;
+}
+
+.pk-inner > * {
+  min-width: 0;
+}
+
+.pk :focus-visible {
+  outline: 3px solid var(--on-game);
+  outline-offset: 3px;
+}
+
+.pk-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pk-logo,
+.pk h1,
+.pk h2,
+.pk-tile-name {
+  font-family: 'Grandstander', 'Kalam', cursive;
+}
+
+.pk-logo {
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.pk-top nav {
+  display: flex;
+  gap: 4px;
+}
+
+.pk-top a {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 8px;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+
+/* ---------- Elegir ---------- */
+
+.pk-choose {
+  display: grid;
+  gap: 12px;
+}
+
+.pk h1 {
+  font-weight: 900;
+  font-size: clamp(30px, 10.4vw, 60px);
+  line-height: 1;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.pk-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pk-group-options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 2px solid currentColor;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.pk-group-options button {
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 4px;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.pk-group-options button + button {
+  border-left: 2px solid currentColor;
+}
+
+.pk-group-options button[aria-pressed='true'] {
+  background: var(--on-game);
+  color: var(--game);
+}
+
+.pk-group-options button:focus-visible {
+  outline-offset: -5px;
+}
+
+.pk-group-options button[aria-pressed='true']:focus-visible {
+  outline-color: var(--game);
+}
+
+.pk-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 8px;
+}
+
+.pk-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 4px 9px;
+  color: var(--ink);
+  background: var(--paper);
+  border: none;
+  border-radius: 14px;
+  box-shadow: 0 5px 0 rgba(15, 20, 40, 0.38);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.2s ease;
+}
+
+.pk-tile-icon {
+  width: 42px;
+  height: 42px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--game);
+  color: var(--on-game);
+}
+
+.pk-tile-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pk-tile-name {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.05;
+  min-height: 2.1em;
+  display: flex;
+  align-items: center;
+  text-align: center;
+}
+
+/* la ficha elegida queda hundida y en tinta */
+.pk-tile.is-on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.pk-tile.is-on,
+.pk-tile:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 rgba(15, 20, 40, 0.38);
+}
+
+.pk-tile.is-out:not(.is-on) {
+  opacity: 0.42;
+}
+
+.pk-dice {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.pk-dice svg {
+  width: 26px;
+  height: 26px;
+  transition: transform 0.4s ease;
+}
+
+.pk-dice:hover svg,
+.pk-dice:disabled svg {
+  transform: rotate(180deg);
+}
+
+/* ---------- Juego elegido ---------- */
+
+.pk-table {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  animation: pk-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes pk-in {
+  from { transform: scale(0.94); }
+}
+
+.pk-mini {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 232px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 12px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 20px;
+}
+
+.pk-mini :focus-visible {
+  outline-color: var(--ink);
+}
+
+.pk-mini > svg {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+}
+
+.pk-phone {
+  flex: none;
+}
+
+.pk-phone .phone {
+  height: 232px;
+  box-shadow: 0 6px 0 rgba(15, 20, 40, 0.38);
+}
+
+.pk-info {
+  margin-bottom: 20px;
+}
+
+.pk h2 {
+  font-weight: 900;
+  font-size: clamp(30px, 8.6vw, 56px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+}
+
+.pk-info p {
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1.4;
+  max-width: 34em;
+}
+
+.pk-info .pk-players {
+  font-weight: 700;
+}
+
+.pk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 14px;
+}
+
+.pk-play {
+  flex: 1 1 auto;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  padding: 15px 24px;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 14px;
+  text-decoration: none;
+  box-shadow: 0 5px 0 rgba(8, 11, 24, 0.75);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.pk-play:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 rgba(8, 11, 24, 0.75);
+}
+
+.pk-alt {
+  color: inherit;
+  font-weight: 700;
+  padding: 10px 0;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+
+.pk-ext {
+  font-size: 14px;
+}
+
+/* ---------- Miniaturas ---------- */
+
+.mini-drop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mini-drop 0.22s ease-out;
+}
+
+@keyframes mini-drop {
+  from { transform: scale(1.35); opacity: 0; }
+}
+
+.mini-action {
+  flex: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 40px;
+  padding: 0 14px;
+  color: var(--on-game);
+  background: var(--game);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.mini-note {
+  flex: none;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 40px;
+}
+
+.mini-stop {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.mini-letter {
+  flex: none;
+  width: 1.1em;
+  font-family: 'Grandstander', 'Kalam', cursive;
+  font-weight: 900;
+  font-size: 84px;
+  line-height: 1;
+  text-align: center;
+  color: var(--game);
+}
+
+.mini-stop dl {
+  margin: 0;
+  width: 84px;
+}
+
+.mini-stop dl div + div {
+  margin-top: 8px;
+}
+
+.mini-stop dt {
+  font-size: 12px;
+}
+
+.mini-stop dd {
+  margin: 0;
+  height: 23px;
+  font-weight: 700;
+  font-size: 16px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.mini-cards {
+  flex: 1;
+  width: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mini-cards li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--on-game);
+  background: var(--game);
+  border-radius: 10px;
+  animation: mini-flip 0.3s ease-out backwards;
+}
+
+@keyframes mini-flip {
+  from { transform: rotateY(90deg); }
+}
+
+.mini-triki {
+  flex: 1 1 0;
+  min-height: 0;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  gap: 5px;
+  background: var(--ink);
+}
+
+.mini-triki button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.mini-triki button.is-line {
+  background: #ffe08a;
+}
+
+.mini-triki svg {
+  display: block;
+  width: 78%;
+  margin: auto;
+  fill: none;
+  stroke: var(--game);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.mini-triki circle {
+  stroke: var(--ink);
+}
+
+.mini-edge {
+  cursor: pointer;
+}
+
+/* ---------- Código ---------- */
+
+.pk-join {
+  padding-top: 20px;
+  margin-top: 8px;
+  border-top: 2px solid currentColor;
+  scroll-margin-top: 16px;
+}
+
+.pk-join > p {
+  margin: 12px 0 0;
+  font-size: 15px;
+}
+
+.pk .join-code-label {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.pk .join-code-row {
+  display: flex;
+  gap: 10px;
+}
+
+.pk .join-code-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 11px 14px;
+  color: var(--ink);
+  background: var(--paper);
+  border: none;
+  border-radius: 12px;
+}
+
+.pk .join-code-input::placeholder {
+  color: #7d8598;
+}
+
+.pk .join-code-row .btn {
+  flex: none;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 12px;
+}
+
+.pk .join-code-error {
+  margin: 10px 0 0;
+  font-weight: 700;
+}
+
+.pk-footer {
+  font-size: 14px;
+}
+
+.pk-footer a {
+  color: inherit;
+}
+
+/* ---------- Escritorio: elegir a la izquierda, el juego a la derecha ---------- */
+
+@media (min-width: 900px) {
+  .pk-inner {
+    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    gap: 28px 64px;
+    padding-top: 24px;
+  }
+
+  .pk-top,
+  .pk-footer {
+    grid-column: 1 / -1;
+  }
+
+  .pk-choose {
+    grid-column: 1;
+    gap: 18px;
+  }
+
+  .pk-tiles {
+    gap: 14px 12px;
+  }
+
+  .pk-tile {
+    padding: 14px 6px 12px;
+  }
+
+  .pk-tile-icon {
+    width: 54px;
+    height: 54px;
+  }
+
+  .pk-tile-name {
+    font-size: 16px;
+  }
+
+  .pk-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    grid-column: 2;
+    grid-row: 2 / span 2;
+  }
+
+  .pk-join {
+    grid-column: 1;
+    margin-top: 0;
+  }
+
+  .pk-table {
+    gap: 28px;
+  }
+
+  .pk-mini {
+    height: 400px;
+    padding: 28px;
+    border-radius: 28px;
+  }
+
+  .pk-phone .phone {
+    height: 400px;
+  }
+
+  .mini-action {
+    font-size: 16px;
+    min-height: 46px;
+    padding: 0 20px;
+  }
+
+  .mini-letter {
+    font-size: 150px;
+  }
+
+  .mini-stop {
+    gap: 28px;
+  }
+
+  .mini-stop dl {
+    width: 140px;
+  }
+
+  .mini-stop dt {
+    font-size: 15px;
+  }
+
+  .mini-stop dd {
+    font-size: 22px;
+    height: 32px;
+  }
+
+  .mini-cards {
+    gap: 14px;
+  }
+
+  .mini-cards li {
+    font-size: 21px;
+  }
+
+  .pk-info {
+    order: 1;
+    margin: 0;
+  }
+
+  .pk-info p {
+    font-size: 19px;
+  }
+
+  .pk-play {
+    flex: none;
+    padding: 17px 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pk,
+  .pk-tile,
+  .pk-dice svg,
+  .pk-play {
+    transition: none;
+  }
+
+  .pk-table,
+  .mini-drop,
+  .mini-cards li {
+    animation: none;
+  }
+}

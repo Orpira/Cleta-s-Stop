@@ -6,7 +6,7 @@ export function OptionGroup<T extends string | number>({
   onChange,
 }: {
   label: string;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; disabled?: boolean }[];
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -20,6 +20,7 @@ export function OptionGroup<T extends string | number>({
             type="button"
             className={o.value === value ? 'ah-option is-on' : 'ah-option'}
             aria-pressed={o.value === value}
+            disabled={o.disabled}
             onClick={() => onChange(o.value)}
           >
             {o.label}

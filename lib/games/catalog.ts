@@ -1,38 +1,46 @@
-// Catálogo de juegos de la suite: lo usan la portada /juegos (carrusel,
-// tarjetas y franja de imágenes) y "Unirme con un código". Para añadir un
-// juego, basta con sumarlo aquí y dejar su captura en public/juegos/capturas/.
+// Catálogo de juegos de la suite: lo usan la portada /juegos, el ranking y
+// "Unirme con un código". Para añadir un juego: sumarlo aquí, dejar su captura
+// en public/juegos/capturas/ y su icono y miniatura en components/juegos/portada/.
 
 export interface GameInfo {
   /** game_type en Supabase (rooms.game_type); null si el juego vive en otra app. */
   slug: string;
   href: string;
   title: string;
+  /** Qué se hace en el juego, en una frase. */
   description: string;
-  /** Frase corta para el carrusel. */
-  tagline: string;
-  /** Datos rápidos (jugadores, modo…) para el carrusel. */
-  meta: string[];
+  /** Con cuántas personas se puede jugar (1 = hay modo contra bots). */
+  players: { min: number; max: number };
+  /** Lo mismo, dicho para la portada. */
+  playersLabel: string;
+  /** Entrada directa para jugar una sola persona, si es distinta de href. */
+  soloHref?: string;
   /** Captura de pantalla completa de móvil (390×844 a 2×), en public/. */
   screenshot: string;
+  /** Color que toma la portada al elegirlo y color del texto encima. */
+  color: string;
+  onColor: string;
   emblem: string;
   emblemBg: string;
   emblemColor: string;
-  /** Color de fondo del escenario de la tarjeta (CSS). */
-  stage: string;
   /** Juego desplegado en otra app/dominio: se abre en una pestaña nueva. */
   external?: boolean;
 }
 
+const PAPER = '#fffdf8';
+const INK = '#1f2a44';
+
 export const GAMES: GameInfo[] = [
   {
     slug: 'domino-3d',
-    stage: 'linear-gradient(160deg, #1f6b4a, #0e3b2a)',
     href: 'https://domino-3d.orpira.es/',
     title: 'Dominó 3D',
-    description: 'Dominó latino a cuatro en una mesa 3D: contra bots, en el mismo móvil o en salas online.',
-    tagline: 'La mesa de siempre, ahora en 3D.',
-    meta: ['4 jugadores', 'Contra bots u online'],
+    description: 'Encadena fichas en una mesa 3D y quédate sin ninguna antes que nadie.',
+    players: { min: 1, max: 4 },
+    playersLabel: 'De 1 a 4 jugadores, con bots',
     screenshot: '/juegos/capturas/domino-3d.webp',
+    color: '#1f7a4d',
+    onColor: PAPER,
     emblem: '6|6',
     emblemBg: 'var(--ink)',
     emblemColor: 'var(--paper)',
@@ -40,65 +48,71 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: 'stop',
-    stage: 'linear-gradient(160deg, #c43c3c, #7e1f2b)',
     href: '/juegos/stop',
     title: '¡Stop!',
-    description: 'El clásico juego de papel: letra al azar, categorías y puntuación por ronda.',
-    tagline: 'Sale una letra. Siete categorías. Gana quien cante ¡Stop! primero.',
-    meta: ['En grupo', 'Votación entre amigos'],
+    description: 'Sale una letra. Rellena siete categorías y canta ¡Stop! antes que el resto.',
+    players: { min: 2, max: 30 },
+    playersLabel: 'De 2 a 30 jugadores',
     screenshot: '/juegos/capturas/stop.webp',
+    color: '#c93728',
+    onColor: PAPER,
     emblem: 'A',
     emblemBg: 'var(--ink-blue)',
     emblemColor: 'var(--paper)',
   },
   {
     slug: 'categorias-rapidas',
-    stage: 'linear-gradient(160deg, #e8b93b, #b5781a)',
     href: '/juegos/categorias-rapidas',
     title: 'Categorías rápidas',
-    description: 'Stop con un banco de 20 categorías que se sortean en cada ronda.',
-    tagline: 'Cada ronda, categorías nuevas. Nunca juegas la misma partida.',
-    meta: ['En grupo', '20 categorías'],
+    description: 'Una letra y categorías distintas en cada ronda. Nunca sale la misma partida.',
+    players: { min: 2, max: 30 },
+    playersLabel: 'De 2 a 30 jugadores',
     screenshot: '/juegos/capturas/categorias-rapidas.webp',
+    color: '#f2b824',
+    onColor: INK,
     emblem: '20',
     emblemBg: 'var(--highlight)',
     emblemColor: '#5c4508',
   },
   {
     slug: 'triki',
-    stage: 'linear-gradient(160deg, #2b4c7e, #172a4d)',
     href: '/juegos/triki',
     title: 'Triki',
-    description: 'El clásico 3 en raya: dos jugadores, por turnos, sin reloj.',
-    tagline: 'Tres en raya, cara a cara. ¿Revancha?',
-    meta: ['2 jugadores', 'Partidas de un minuto'],
+    description: 'Tres en raya, cara a cara. Una partida dura un minuto.',
+    players: { min: 2, max: 2 },
+    playersLabel: '2 jugadores',
     screenshot: '/juegos/capturas/triki.webp',
+    color: '#2560bd',
+    onColor: PAPER,
     emblem: 'X·O',
     emblemBg: 'var(--stamp-red)',
     emblemColor: 'var(--paper)',
   },
   {
     slug: 'puntos-cajas',
-    stage: 'linear-gradient(160deg, #7b5cc4, #3f2b7e)',
     href: '/juegos/puntos-cajas',
     title: 'Puntos y Cajas',
-    description: 'Juego de conectar puntos y formar cajas: completas una y juegas de nuevo.',
-    tagline: 'Une puntos, cierra cajas y vuelve a tirar.',
-    meta: ['De 2 a 4 jugadores', 'Turnos de 20 s'],
+    description: 'Une puntos por turnos. Si cierras una caja, es tuya y vuelves a tirar.',
+    players: { min: 2, max: 4 },
+    playersLabel: 'De 2 a 4 jugadores',
     screenshot: '/juegos/capturas/puntos-cajas.webp',
+    color: '#7248c4',
+    onColor: PAPER,
     emblem: '◯▢',
     emblemBg: 'var(--highlight)',
     emblemColor: '#2c3e50',
   },
   {
     slug: 'ahorcado',
-    stage: 'linear-gradient(160deg, #2a9d8f, #12504c)',
     href: '/juegos/ahorcado',
     title: 'El Ahorcado',
-    description: 'Elige los temas y adivina la palabra o la frase, letra a letra, antes de quedarte sin globos.',
-    tagline: 'Doce temas, palabras y frases. Seis globos y ni un fallo más.',
-    meta: ['Contra el bot u online', 'Hasta 8 jugadores'],
+    description: 'Adivina la palabra o la frase, letra a letra, antes de quedarte sin globos.',
+    players: { min: 1, max: 8 },
+    playersLabel: 'De 1 a 8 jugadores, o contra el bot',
+    soloHref: '/juegos/ahorcado/solo',
     screenshot: '/juegos/capturas/ahorcado.webp',
+    color: '#0b7a70',
+    onColor: PAPER,
     emblem: 'A_A',
     emblemBg: '#2a9d8f',
     emblemColor: 'var(--paper)',

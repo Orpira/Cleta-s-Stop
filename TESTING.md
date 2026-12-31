@@ -100,6 +100,15 @@ cambiar debajo.
 - [ ] "Sonidos" desactivado se recuerda al volver a entrar y silencia todo.
 - [ ] Con "reducir movimiento" del sistema activado no hay animaciones.
 
+## Portada y ajustes en ronda (rama `feat/portada-juegos`)
+
+- [ ] Al tocar cada ficha cambian el color, la miniatura, la captura y el botón.
+- [ ] "¿Cuántos sois?" atenúa los juegos que no encajan; "Solo yo" lleva El
+      Ahorcado directo al bot. "Elige por mí" solo saca juegos que encajan.
+- [ ] ¡Stop!: el anfitrión abre "Ajustes de la partida" durante la ronda y
+      cambia el tiempo; la cuenta atrás cambia en todos y no se borra lo escrito.
+- [ ] No se puede elegir un tiempo ya consumido ni menos rondas que la actual.
+
 ## El Ahorcado (rama `feat/ahorcado`)
 
 Probado el 2026-12-31 con Playwright y tres sesiones contra un Supabase
