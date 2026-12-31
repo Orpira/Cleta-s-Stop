@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createRoom, joinRoom } from '@/lib/core/roomActions';
 import { DEFAULT_AHORCADO_SETTINGS } from '@/lib/games/ahorcado/gameLogic';
@@ -63,8 +64,13 @@ export default function AhorcadoHome() {
     <Sheet brand="orpira.es">
       <h1 className="title">El Ahorcado</h1>
       <p className="subtitle">
-        Elige los temas y adivina la palabra o la frase, letra a letra, antes de quedarte sin globos. En grupo o en solitario.
+        Elige los temas y adivina la palabra o la frase, letra a letra, antes de quedarte sin globos. En grupo o contra el bot.
       </p>
+
+      <Link href="/juegos/ahorcado/solo" className="btn btn-stop ah-solo-link">
+        🤖 Jugar contra el bot, sin sala
+      </Link>
+      <p className="ah-or">o con amigos</p>
 
       <div className="row" style={{ marginBottom: 24 }}>
         <Button variant={mode === 'create' ? 'primary' : 'ghost'} onClick={() => setMode('create')}>

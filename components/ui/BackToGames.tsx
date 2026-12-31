@@ -7,11 +7,13 @@ import { MouseEvent } from 'react';
  * Con una partida en marcha pide confirmación: salir no te saca de la sala
  * (puedes volver con el mismo enlace), pero sí te pierdes lo que pase mientras.
  */
-export function BackToGames({ leaveWarning = false }: { leaveWarning?: boolean }) {
+export function BackToGames({ leaveWarning = false }: { leaveWarning?: boolean | 'solo' }) {
   function onClick(e: MouseEvent<HTMLAnchorElement>) {
     if (!leaveWarning) return;
     const ok = window.confirm(
-      'Hay una partida en marcha. ¿Volver a la lista de juegos? Puedes regresar a esta sala con el mismo enlace.'
+      leaveWarning === 'solo'
+        ? 'Hay una partida en marcha y se perderá. ¿Volver a la lista de juegos?'
+        : 'Hay una partida en marcha. ¿Volver a la lista de juegos? Puedes regresar a esta sala con el mismo enlace.'
     );
     if (!ok) e.preventDefault();
   }

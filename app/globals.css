@@ -1782,6 +1782,27 @@ table.scores td {
   outline-offset: 2px;
 }
 
+/* ---------- Contra el bot ---------- */
+
+.ah-versus {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-blue);
+}
+
+.ah-solo-link {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.ah-or {
+  text-align: center;
+  font-size: 14px;
+  color: #5b6680;
+  margin: 14px 0;
+}
+
 /* ---------- Penitencias ---------- */
 
 .ah-penances {

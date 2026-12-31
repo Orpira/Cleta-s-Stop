@@ -93,6 +93,10 @@ Si se acaban los globos sale una penitencia al azar, para quien pinchó el
 último o para todos los que adivinaban. El anfitrión puede quitar, añadir o
 desactivar penitencias en la sala.
 
+También se puede jugar contra un bot en `/juegos/ahorcado/solo`: sin sala, sin
+Supabase y sin contar para el ranking. El bot (`lib/games/ahorcado/bot.ts`)
+solo usa el tema, los huecos y las letras ya dichas; nunca mira la respuesta.
+
 - Penitencias de partida: `lib/games/ahorcado/penances.ts`.
 - Temas y palabras: `lib/games/ahorcado/themes.ts` (añadir un tema ahí basta
   para que aparezca en la sala).

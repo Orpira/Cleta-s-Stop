@@ -97,7 +97,7 @@ export const GAMES: GameInfo[] = [
     title: 'El Ahorcado',
     description: 'Elige los temas y adivina la palabra o la frase, letra a letra, antes de quedarte sin globos.',
     tagline: 'Doce temas, palabras y frases. Seis globos y ni un fallo más.',
-    meta: ['De 1 a 8 jugadores', '12 temas'],
+    meta: ['Contra el bot u online', 'Hasta 8 jugadores'],
     screenshot: '/juegos/capturas/ahorcado.webp',
     emblem: 'A_A',
     emblemBg: '#2a9d8f',

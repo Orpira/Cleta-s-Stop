@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { supabase, Player, Room } from '@/lib/core/supabaseClient';
 import { getStoredPlayerId, joinRoom } from '@/lib/core/roomActions';
@@ -10,48 +10,34 @@ import {
   AhorcadoPayload,
   AhorcadoRound,
   AhorcadoSettings,
-  ChooserMode,
   chooseForAbsentSetter,
-  ContentMode,
   createRound,
   DEFAULT_AHORCADO_SETTINGS,
-  entriesFor,
   guessLetter,
   guessSolution,
-  KEYBOARD_ROWS,
-  lettersOf,
-  MAX_ERRORS,
-  MAX_TEXT_LENGTH,
-  normalizeText,
   passTurn,
-  PenanceMode,
   playableThemes,
   POINTS_FINISH,
   POINTS_PER_LETTER,
   POINTS_SETTER,
   startGuessing,
-  suggestionsFor,
-  TURN_GRACE_SECONDS,
-  validateCustomText,
   withPenance,
 } from '@/lib/games/ahorcado/gameLogic';
-import { DEFAULT_PENANCES, MAX_PENANCE_LENGTH, MAX_PENANCES } from '@/lib/games/ahorcado/penances';
-import { ALL_THEME_IDS, themeById, THEMES } from '@/lib/games/ahorcado/themes';
-import { BalloonRide } from '@/components/juegos/ahorcado/BalloonRide';
-import { SecretText } from '@/components/juegos/ahorcado/SecretText';
+import { themeById } from '@/lib/games/ahorcado/themes';
+import { ChooseText } from '@/components/juegos/ahorcado/ChooseText';
+import { GameSettings } from '@/components/juegos/ahorcado/GameSettings';
+import { Guessing } from '@/components/juegos/ahorcado/Guessing';
+import { RoundReview } from '@/components/juegos/ahorcado/RoundReview';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
 import { Confetti } from '@/components/ui/Confetti';
 import { Input } from '@/components/ui/Input';
-import { OptionGroup } from '@/components/ui/OptionGroup';
 import { PlayerChip } from '@/components/ui/PlayerChip';
 import { Podium } from '@/components/ui/Podium';
 import { ScoreTable } from '@/components/ui/ScoreTable';
 import { Stamp } from '@/components/ui/Stamp';
 
 const GAME_TYPE = 'ahorcado';
-/** Si el anfitrión no continúa en este tiempo, puede hacerlo cualquiera. */
-const HOST_WAIT_MS = 20000;
 
 /** Se queda con la versión más nueva: los eventos pueden llegar desordenados. */
 function newest(prev: AhorcadoRound | null, next: AhorcadoRound): AhorcadoRound {
@@ -345,6 +331,7 @@ export default function AhorcadoRoomPage() {
           key={round.id}
           round={round}
           players={players}
+          myId={me.id}
           isHost={isHost}
           isLast={round.round_number >= settings.rounds_to_play}
           busy={busy}
@@ -405,78 +392,6 @@ function JoinForm({ code, onJoined }: { code: string; onJoined: (playerId: strin
 // ---------------------------------------------------------------
 // Sala de espera: temas, tipo de texto y quién lo pone
 // ---------------------------------------------------------------
-const CONTENT_OPTIONS: { value: ContentMode; label: string }[] = [
-  { value: 'mixto', label: 'Las dos' },
-  { value: 'palabras', label: 'Palabras' },
-  { value: 'frases', label: 'Frases' },
-];
-const CHOOSER_OPTIONS: { value: ChooserMode; label: string }[] = [
-  { value: 'azar', label: '🎲 La app, al azar' },
-  { value: 'jugador', label: '✍️ Un jugador, por turnos' },
-];
-const ROUND_OPTIONS = [3, 5, 8, 12].map((n) => ({ value: n, label: String(n) }));
-const SECONDS_OPTIONS = [15, 30, 45, 60].map((n) => ({ value: n, label: `${n} s` }));
-
-const PENANCE_OPTIONS: { value: PenanceMode; label: string }[] = [
-  { value: 'ultimo', label: 'Quien pincha el último globo' },
-  { value: 'todos', label: 'Todos los que adivinaban' },
-  { value: 'no', label: 'Sin penitencias' },
-];
-
-/** Lista de penitencias de la sala: quitar, añadir propias o volver a la original. */
-function PenanceList({ penances, onChange }: { penances: string[]; onChange: (penances: string[]) => void }) {
-  const [text, setText] = useState('');
-  const [error, setError] = useState('');
-  const edited = penances.length !== DEFAULT_PENANCES.length || penances.some((p, i) => p !== DEFAULT_PENANCES[i]);
-
-  function add(e: FormEvent) {
-    e.preventDefault();
-    const value = text.trim().replace(/\s+/g, ' ');
-    if (!value) return;
-    if (penances.some((p) => p.toLowerCase() === value.toLowerCase())) return setError('Esa ya está en la lista.');
-    if (penances.length >= MAX_PENANCES) return setError(`La lista admite ${MAX_PENANCES} como máximo.`);
-    onChange([value, ...penances]);
-    setText('');
-    setError('');
-  }
-
-  return (
-    <details className="ah-penances">
-      <summary>Ver y editar la lista ({penances.length})</summary>
-      <form onSubmit={add} className="ah-penance-add">
-        <Input
-          aria-label="Nueva penitencia"
-          placeholder="Escribe una penitencia"
-          maxLength={MAX_PENANCE_LENGTH}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setError('');
-          }}
-        />
-        <Button type="submit" disabled={!text.trim()}>Añadir</Button>
-      </form>
-      {error && <p className="ah-error" role="alert">{error}</p>}
-      {penances.length === 0 && <p className="ah-hint">La lista está vacía: no saldrá ninguna penitencia.</p>}
-      <ul>
-        {penances.map((p) => (
-          <li key={p}>
-            <span>{p}</span>
-            <button type="button" aria-label={`Quitar: ${p}`} onClick={() => onChange(penances.filter((x) => x !== p))}>
-              ×
-            </button>
-          </li>
-        ))}
-      </ul>
-      {edited && (
-        <button type="button" className="ah-link" style={{ paddingLeft: 0 }} onClick={() => onChange(DEFAULT_PENANCES)}>
-          Volver a la lista original
-        </button>
-      )}
-    </details>
-  );
-}
-
 function Lobby({
   code,
   players,
@@ -496,7 +411,6 @@ function Lobby({
 }) {
   const [shareMsg, setShareMsg] = useState('');
   const playable = playableThemes(settings);
-  const allOn = ALL_THEME_IDS.every((id) => settings.themes.includes(id));
   const needsPlayers = settings.chooser === 'jugador' && players.length < 2;
 
   async function shareLink() {
@@ -515,11 +429,6 @@ function Lobby({
     } catch {
       setShareMsg(url);
     }
-  }
-
-  function toggleTheme(id: string) {
-    const themes = settings.themes.includes(id) ? settings.themes.filter((t) => t !== id) : [...settings.themes, id];
-    onChange({ themes });
   }
 
   return (
@@ -541,41 +450,7 @@ function Lobby({
 
       {isHost ? (
         <>
-          <div className="ah-setting" role="group" aria-label="Temas">
-            <div className="ah-setting-head">
-              <span className="field-label">Temas ({playable.length})</span>
-              <button type="button" className="ah-link" onClick={() => onChange({ themes: allOn ? [] : ALL_THEME_IDS })}>
-                {allOn ? 'Quitar todos' : 'Elegir todos'}
-              </button>
-            </div>
-            <div className="ah-options">
-              {THEMES.map((t) => {
-                const empty = entriesFor(t, settings.content).length === 0;
-                const on = settings.themes.includes(t.id) && !empty;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={on ? 'ah-option is-on' : 'ah-option'}
-                    aria-pressed={on}
-                    disabled={empty}
-                    title={empty ? 'Este tema solo tiene frases' : undefined}
-                    onClick={() => toggleTheme(t.id)}
-                  >
-                    {t.icon} {t.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <OptionGroup label="Qué se adivina" options={CONTENT_OPTIONS} value={settings.content} onChange={(content) => onChange({ content })} />
-          <OptionGroup label="Quién la elige" options={CHOOSER_OPTIONS} value={settings.chooser} onChange={(chooser) => onChange({ chooser })} />
-          <OptionGroup label="Rondas" options={ROUND_OPTIONS} value={settings.rounds_to_play} onChange={(rounds_to_play) => onChange({ rounds_to_play })} />
-          <OptionGroup label="Tiempo por turno" options={SECONDS_OPTIONS} value={settings.turn_seconds} onChange={(turn_seconds) => onChange({ turn_seconds })} />
-          <OptionGroup label="Penitencia si no se adivina" options={PENANCE_OPTIONS} value={settings.penance_mode} onChange={(penance_mode) => onChange({ penance_mode })} />
-          {settings.penance_mode !== 'no' && (
-            <PenanceList penances={settings.penances} onChange={(penances) => onChange({ penances })} />
-          )}
+          <GameSettings settings={settings} onChange={onChange} />
 
           <Button variant="stop" style={{ width: '100%' }} disabled={busy || needsPlayers || playable.length === 0} onClick={onStart}>
             {players.length === 1 && !needsPlayers ? 'Jugar en solitario' : 'Empezar partida'}
@@ -587,7 +462,7 @@ function Lobby({
         <>
           <p className="ah-hint">
             Temas: {playable.map((t) => t.label).join(', ') || 'por elegir'}.{' '}
-            {CONTENT_OPTIONS.find((o) => o.value === settings.content)?.value === 'mixto' ? 'Palabras y frases' : CONTENT_OPTIONS.find((o) => o.value === settings.content)?.label}
+            {{ mixto: 'Palabras y frases', palabras: 'Palabras', frases: 'Frases' }[settings.content]}
             , {settings.rounds_to_play} rondas, {settings.turn_seconds} s por turno{settings.penance_mode !== 'no' && settings.penances.length > 0 ? ', con penitencias' : ''}.
           </p>
           <p>Esperando a que el anfitrión empiece la partida…</p>
@@ -598,384 +473,6 @@ function Lobby({
         Cada letra acertada da {POINTS_PER_LETTER} puntos y repites turno. Quien la completa o la resuelve suma {POINTS_FINISH} más.
         {settings.chooser === 'jugador' && ` Si nadie la adivina, ${POINTS_SETTER} para quien la puso.`}
       </p>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------
-// Quien pone la palabra: tema → sugerencias del banco o una propia
-// ---------------------------------------------------------------
-function ChooseText({
-  settings,
-  used,
-  busy,
-  onChoose,
-}: {
-  settings: AhorcadoSettings;
-  used: string[];
-  busy: boolean;
-  onChoose: (themeId: string, text: string) => void;
-}) {
-  const themes = playableThemes(settings);
-  const [themeId, setThemeId] = useState(themes[0]?.id || '');
-  const [shuffle, setShuffle] = useState(0);
-  const [selected, setSelected] = useState('');
-  const [custom, setCustom] = useState('');
-  const [error, setError] = useState('');
-  const suggestions = useMemo(
-    () => suggestionsFor(themeId, settings.content, used, 6),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [themeId, settings.content, shuffle]
-  );
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (custom.trim()) {
-      const checked = validateCustomText(custom);
-      if ('error' in checked) return setError(checked.error);
-      const isPhrase = checked.text.includes(' ');
-      if (settings.content === 'palabras' && isPhrase) return setError('En esta partida se juega con una sola palabra.');
-      if (settings.content === 'frases' && !isPhrase) return setError('En esta partida se juega con frases: escribe al menos dos palabras.');
-      return onChoose(themeId, checked.text);
-    }
-    if (selected) onChoose(themeId, selected);
-  }
-
-  return (
-    <form onSubmit={submit}>
-      <p className="subtitle">Te toca elegir. Que no te vean la pantalla.</p>
-
-      <div className="ah-setting" role="group" aria-label="Tema">
-        <span className="field-label">Tema</span>
-        <div className="ah-options">
-          {themes.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={t.id === themeId ? 'ah-option is-on' : 'ah-option'}
-              aria-pressed={t.id === themeId}
-              onClick={() => {
-                setThemeId(t.id);
-                setSelected('');
-              }}
-            >
-              {t.icon} {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="ah-setting" role="group" aria-label="Sugerencias">
-        <div className="ah-setting-head">
-          <span className="field-label">Elige una</span>
-          <button
-            type="button"
-            className="ah-link"
-            onClick={() => {
-              setShuffle((n) => n + 1);
-              setSelected('');
-            }}
-          >
-            Ver otras
-          </button>
-        </div>
-        <div className="ah-suggestions">
-          {suggestions.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={s === selected && !custom.trim() ? 'ah-suggestion is-on' : 'ah-suggestion'}
-              aria-pressed={s === selected && !custom.trim()}
-              onClick={() => {
-                setSelected(s);
-                setCustom('');
-                setError('');
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="ah-setting">
-        <label className="field-label" htmlFor="ah-custom">O escribe la tuya sobre ese tema</label>
-        <Input
-          id="ah-custom"
-          value={custom}
-          maxLength={MAX_TEXT_LENGTH}
-          autoComplete="off"
-          onChange={(e) => {
-            setCustom(e.target.value);
-            setError('');
-          }}
-        />
-        {error && <p className="ah-error" role="alert">{error}</p>}
-      </div>
-
-      <Button type="submit" variant="stop" style={{ width: '100%' }} disabled={busy || (!selected && !custom.trim())}>
-        Que empiecen a adivinar
-      </Button>
-    </form>
-  );
-}
-
-// ---------------------------------------------------------------
-// Adivinar: globos, huecos, teclado y resolver
-// ---------------------------------------------------------------
-/**
- * Cuenta atrás del turno. Se mide desde que ESTE dispositivo recibe la jugada
- * (no con la hora del que la hizo), así da igual si los relojes no coinciden.
- */
-function useTurnSeconds(turnKey: string, total: number, active: boolean): number {
-  const startRef = useRef({ key: '', at: 0 });
-  const [, tick] = useState(0);
-  if (startRef.current.key !== turnKey) startRef.current = { key: turnKey, at: Date.now() };
-  useEffect(() => {
-    if (!active) return;
-    const id = setInterval(() => tick((n) => n + 1), 500);
-    return () => clearInterval(id);
-  }, [active, turnKey]);
-  return total - (Date.now() - startRef.current.at) / 1000;
-}
-
-function Guessing({
-  round,
-  players,
-  myId,
-  turnSeconds,
-  busy,
-  nameOf,
-  onLetter,
-  onSolve,
-  onTimeout,
-}: {
-  round: AhorcadoRound;
-  players: Player[];
-  myId: string;
-  turnSeconds: number;
-  busy: boolean;
-  nameOf: (id: string | null) => string;
-  onLetter: (letter: string) => void;
-  onSolve: (text: string) => void;
-  onTimeout: () => void;
-}) {
-  const state = round.payload;
-  const myTurn = state.turn === myId;
-  const isSetter = state.setter_id === myId;
-  const waiting = !isSetter && !state.turn_order.includes(myId);
-  const timed = state.turn_order.length > 1;
-  const [solving, setSolving] = useState(false);
-  const [attempt, setAttempt] = useState('');
-
-  const left = useTurnSeconds(`${round.id}-${state.rev}`, turnSeconds, timed);
-  const shownSeconds = Math.max(0, Math.ceil(left));
-
-  // Cada uno pasa su propio turno; si no responde, lo pasa cualquier otro
-  // unos segundos después (commit solo deja entrar a uno).
-  const expired = timed && left <= (myTurn ? 0 : -TURN_GRACE_SECONDS);
-  const timeoutRef = useRef(onTimeout);
-  timeoutRef.current = onTimeout;
-  const attemptNo = expired ? Math.floor(-left / 3) : 0; // sin conexión, reintenta cada 3 s
-  useEffect(() => {
-    if (expired) timeoutRef.current();
-  }, [expired, attemptNo, state.rev]);
-
-  useEffect(() => {
-    setSolving(false);
-    setAttempt('');
-  }, [state.turn]);
-
-  // teclado físico
-  const letterRef = useRef(onLetter);
-  letterRef.current = onLetter;
-  useEffect(() => {
-    if (!myTurn || solving) return;
-    function onKey(e: globalThis.KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
-      const letter = normalizeText(e.key);
-      if (/^[A-ZÑ]$/.test(letter)) letterRef.current(letter);
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [myTurn, solving]);
-
-  const inText = useMemo(() => new Set(lettersOf(state.text)), [state.text]);
-
-  function submitSolution(e: FormEvent) {
-    e.preventDefault();
-    if (attempt.trim()) onSolve(attempt);
-  }
-
-  return (
-    <>
-      <div className="ah-stage">
-        <BalloonRide errors={state.errors} result={null} />
-        <ul className="ah-scores">
-          {players.map((p) => (
-            <li key={p.id} className={p.id === state.turn ? 'is-turn' : undefined}>
-              <span>{p.nickname}</span>
-              <strong>{p.total_score + (state.points[p.id] || 0)}</strong>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <SecretText text={state.text} guessed={state.guessed} revealAll={isSetter} />
-
-      <p className="ah-status">
-        <strong>
-          {isSetter
-            ? `La pusiste tú. Adivina ${nameOf(state.turn)}.`
-            : waiting
-              ? 'Entras en la próxima ronda.'
-              : myTurn
-                ? timed ? 'Tu turno: di una letra.' : 'Di una letra.'
-                : `Turno de ${nameOf(state.turn)}.`}
-        </strong>
-        {timed && <span className={shownSeconds <= 5 ? 'ah-clock is-urgent' : 'ah-clock'}>{shownSeconds} s</span>}
-      </p>
-      <p className="ah-last" aria-live="polite">{describeMove(state, myId, nameOf)}</p>
-
-      <div className="ah-keyboard" role="group" aria-label="Letras">
-        {KEYBOARD_ROWS.map((row) => (
-          <div key={row} className="ah-keys">
-            {Array.from(row).map((letter) => {
-              const used = state.guessed.includes(letter);
-              const cls = !used ? 'ah-key' : inText.has(letter) ? 'ah-key is-hit' : 'ah-key is-miss';
-              return (
-                <button key={letter} type="button" className={cls} disabled={used || !myTurn || busy} onClick={() => onLetter(letter)}>
-                  {letter}
-                </button>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-
-      {myTurn && !solving && (
-        <Button variant="ghost" style={{ width: '100%' }} onClick={() => setSolving(true)}>
-          ¡La sé! Resolver
-        </Button>
-      )}
-      {myTurn && solving && (
-        <form onSubmit={submitSolution} className="ah-solve">
-          <label className="field-label" htmlFor="ah-solve">Escríbela entera. Si fallas, pierdes un globo.</label>
-          <Input id="ah-solve" autoFocus autoComplete="off" maxLength={60} value={attempt} onChange={(e) => setAttempt(e.target.value)} />
-          <div className="ah-solve-actions">
-            <Button type="button" variant="ghost" onClick={() => setSolving(false)}>Volver</Button>
-            <Button type="submit" variant="stop" disabled={busy || !attempt.trim()}>Resolver</Button>
-          </div>
-        </form>
-      )}
-    </>
-  );
-}
-
-function describeMove(state: AhorcadoPayload, myId: string, nameOf: (id: string | null) => string): string {
-  const m = state.last;
-  if (!m) return `Quedan ${MAX_ERRORS} globos.`;
-  const mine = m.player_id === myId;
-  const who = mine ? 'Tú' : nameOf(m.player_id);
-  const globos = MAX_ERRORS - state.errors;
-  const remaining = globos === 1 ? 'Queda 1 globo.' : `Quedan ${globos} globos.`;
-  switch (m.kind) {
-    case 'hit':
-      return `${who}: la ${m.letter} sale ${m.count === 1 ? 'una vez' : `${m.count} veces`}.`;
-    case 'miss':
-      return `${who}: la ${m.letter} no está. ${remaining}`;
-    case 'wrong_solution':
-      return `${who}: esa no es. ${remaining}`;
-    case 'timeout':
-      return `${who}: se acabó el tiempo.`;
-    default:
-      return '';
-  }
-}
-
-// ---------------------------------------------------------------
-// Fin de ronda
-// ---------------------------------------------------------------
-function RoundReview({
-  round,
-  players,
-  isHost,
-  isLast,
-  busy,
-  nameOf,
-  onChangePenance,
-  onNext,
-  onFinish,
-}: {
-  round: AhorcadoRound;
-  players: Player[];
-  isHost: boolean;
-  isLast: boolean;
-  busy: boolean;
-  nameOf: (id: string | null) => string;
-  onChangePenance?: () => void;
-  onNext: () => void;
-  onFinish: () => void;
-}) {
-  const state = round.payload;
-  const guessed = state.result === 'guessed';
-  const [hostAway, setHostAway] = useState(false);
-  const sorted = [...players].sort((a, b) => b.total_score - a.total_score);
-  const canContinue = isHost || hostAway;
-
-  useEffect(() => {
-    const t = setTimeout(() => setHostAway(true), HOST_WAIT_MS);
-    return () => clearTimeout(t);
-  }, []);
-
-  return (
-    <>
-      <div className="ah-stage is-center">
-        <BalloonRide errors={state.errors} result={state.result} />
-      </div>
-      <SecretText text={state.text} guessed={state.guessed} revealAll />
-      <div style={{ margin: '4px 0 18px', textAlign: 'center' }}>
-        <Stamp>{guessed ? `¡${nameOf(state.last?.player_id ?? null).toUpperCase()} LA ADIVINÓ!` : '¡AL AGUA!'}</Stamp>
-      </div>
-      {!guessed && state.setter_id && (
-        <p className="ah-hint" style={{ textAlign: 'center' }}>
-          Nadie la adivinó: {POINTS_SETTER} puntos para {nameOf(state.setter_id)}.
-        </p>
-      )}
-
-      {state.penance && (
-        <section className="ah-penance" aria-live="polite">
-          <h2>
-            Penitencia para {state.penance.player_ids.map((id) => nameOf(id)).join(', ')}
-          </h2>
-          <p key={state.penance.text}>{state.penance.text}</p>
-          {canContinue && onChangePenance && (
-            <button type="button" className="ah-link" onClick={onChangePenance} disabled={busy}>
-              Cambiar por otra
-            </button>
-          )}
-        </section>
-      )}
-
-      <ScoreTable
-        headers={['Jugador', 'Ronda', 'Total']}
-        rows={sorted.map((p) => ({ key: p.id, cells: [p.nickname, `+${state.points[p.id] || 0}`, p.total_score] }))}
-      />
-
-      {canContinue ? (
-        <div className="row" style={{ marginTop: 20 }}>
-          {!isLast && (
-            <Button variant="stop" onClick={onNext} disabled={busy}>
-              Siguiente ronda
-            </Button>
-          )}
-          <Button variant={isLast ? 'stop' : 'ghost'} onClick={onFinish} disabled={busy}>
-            {isLast ? 'Ver resultado final' : 'Terminar partida'}
-          </Button>
-        </div>
-      ) : (
-        <p style={{ marginTop: 16 }}>Esperando al anfitrión…</p>
-      )}
     </>
   );
 }
