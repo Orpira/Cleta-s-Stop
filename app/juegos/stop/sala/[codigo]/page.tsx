@@ -587,6 +587,19 @@ export default function StopRoomPage() {
     }
   }
 
+  // el resto se entera de que el anfitrión cambió el tiempo en plena ronda
+  const [timeNotice, setTimeNotice] = useState('');
+  const knownSecondsRef = useRef<number | null>(null);
+  useEffect(() => {
+    const before = knownSecondsRef.current;
+    knownSecondsRef.current = settings.round_seconds ?? null;
+    if (before === null || before === settings.round_seconds || isHost || room?.status !== 'playing') return;
+    setTimeNotice(`El anfitrión ha cambiado el tiempo de la ronda a ${settings.round_seconds} segundos.`);
+    const t = setTimeout(() => setTimeNotice(''), 6000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.round_seconds]);
+
   // el host confirma que ya vio la puntuación de la ronda y continúa
   async function continueAfterReview() {
     if (!room) return;
@@ -695,6 +708,18 @@ export default function StopRoomPage() {
             ? 'Si no vuelve en unos segundos, pasarás a ser el anfitrión.'
             : 'Si no vuelve en unos segundos, otro jugador tomará el control.'}
         </p>
+      )}
+
+      {timeNotice && <p className="notice" role="status">{timeNotice}</p>}
+
+      {isHost && room.status !== 'finished' && room.current_round > 0 && (
+        <RoundSettings
+          settings={settings}
+          currentRound={room.current_round}
+          playing={room.status === 'playing'}
+          secondsLeft={secondsLeft}
+          onChange={updateSettings}
+        />
       )}
 
       {room.status === 'lobby' && room.current_round === 0 && (
@@ -851,6 +876,51 @@ function JoinFromLink({
 // ---------------------------------------------------------------
 // Lobby: aquí los propios participantes configuran la partida
 // ---------------------------------------------------------------
+/** Margen para que acortar el tiempo no cierre la ronda de golpe. */
+const MIN_SECONDS_LEFT = 5;
+
+/**
+ * Ajustes del anfitrión con la partida en marcha. El tiempo se aplica al
+ * momento en todos los móviles; solo se ofrecen valores que no corten la ronda.
+ */
+function RoundSettings({
+  settings,
+  currentRound,
+  playing,
+  secondsLeft,
+  onChange,
+}: {
+  settings: StopSettings;
+  currentRound: number;
+  playing: boolean;
+  secondsLeft: number | null;
+  onChange: (patch: Partial<StopSettings>) => void;
+}) {
+  const elapsed = playing && secondsLeft !== null ? settings.round_seconds - secondsLeft : 0;
+  const times = SECONDS_OPTIONS.map((o) => ({
+    ...o,
+    disabled: playing && o.value !== settings.round_seconds && o.value - elapsed < MIN_SECONDS_LEFT,
+  }));
+  const rounds = ROUND_OPTIONS.map((o) => ({ ...o, disabled: o.value < currentRound }));
+
+  return (
+    <details className="round-settings">
+      <summary>⚙️ Ajustes de la partida</summary>
+      <OptionGroup label="Tiempo por ronda" options={times} value={settings.round_seconds} onChange={(round_seconds) => onChange({ round_seconds })} />
+      <OptionGroup label="Rondas" options={rounds} value={settings.rounds_to_play} onChange={(rounds_to_play) => onChange({ rounds_to_play })} />
+      <OptionGroup
+        label="Pistas"
+        options={[{ value: 'no', label: 'Sin pistas' }, { value: 'si', label: 'Con pistas' }]}
+        value={settings.show_hints ? 'si' : 'no'}
+        onChange={(v) => onChange({ show_hints: v === 'si' })}
+      />
+      <p className="ah-hint">
+        {playing ? 'El tiempo cambia ya, en esta misma ronda, para todos.' : 'El tiempo se aplica desde la próxima ronda.'}
+      </p>
+    </details>
+  );
+}
+
 const ROUND_OPTIONS = [3, 5, 8, 12].map((n) => ({ value: n, label: String(n) }));
 const SECONDS_OPTIONS = [30, 45, 60, 90, 120].map((n) => ({ value: n, label: `${n} s` }));
 
