@@ -19,6 +19,7 @@ const SCORE_LABEL: Record<string, string> = {
   'categorias-rapidas': 'Mejor puntuación',
   triki: 'Más victorias',
   'puntos-cajas': 'Más cajas',
+  ahorcado: 'Mejor puntuación',
 };
 
 const MEDALS = ['🥇', '🥈', '🥉'];

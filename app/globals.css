@@ -1667,3 +1667,434 @@ table.scores td {
     padding-top: max(14px, env(safe-area-inset-top));
   }
 }
+
+/* =====================================================================
+   El Ahorcado
+   ===================================================================== */
+
+.ah-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+
+.ah-head h1.title {
+  font-size: 32px;
+  margin: 0;
+}
+
+.ah-head .code-display {
+  font-size: 22px;
+}
+
+.ah-round {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-blue);
+}
+
+.ah-hint {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #5b6680;
+  margin: 10px 0 0;
+}
+
+.ah-error {
+  font-size: 14px;
+  color: var(--stamp-red);
+  margin: 8px 0 12px;
+}
+
+.ah-setting {
+  margin-bottom: 20px;
+}
+
+.ah-setting-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.ah-link {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-blue);
+  background: none;
+  border: none;
+  padding: 6px 0 6px 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ah-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ah-option,
+.ah-suggestion {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  background: #fff;
+  border: 1.5px solid rgba(43, 76, 126, 0.25);
+  border-radius: 999px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+
+.ah-suggestion {
+  border-radius: 10px;
+  text-align: left;
+}
+
+.ah-suggestions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.ah-option.is-on,
+.ah-suggestion.is-on {
+  background: var(--ink-blue);
+  border-color: var(--ink-blue);
+  color: var(--paper);
+}
+
+.ah-option:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ah-option:focus-visible,
+.ah-suggestion:focus-visible,
+.ah-key:focus-visible,
+.ah-link:focus-visible {
+  outline: 3px solid var(--highlight);
+  outline-offset: 2px;
+}
+
+/* ---------- Penitencias ---------- */
+
+.ah-penances {
+  margin: -6px 0 22px;
+}
+
+.ah-penances summary {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-blue);
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.ah-penance-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.ah-penance-add .input {
+  min-width: 0;
+  font-size: 16px;
+  padding: 10px 4px;
+}
+
+.ah-penances ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.ah-penances li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--grid-line);
+}
+
+.ah-penances li button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  color: var(--stamp-red);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.ah-penance {
+  margin: 12px 0 18px;
+  padding: 16px;
+  text-align: center;
+  background: rgba(232, 185, 59, 0.24);
+  border-radius: 14px;
+}
+
+.ah-penance h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: #6b4e08;
+}
+
+.ah-penance p {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Globos y marcador ---------- */
+
+.ah-stage {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ah-stage.is-center {
+  justify-content: center;
+}
+
+.ah-ride {
+  flex: 0 1 54%;
+  max-width: 230px;
+  min-width: 0;
+  height: auto;
+  overflow: hidden;
+}
+
+.ah-ride-move {
+  transition: transform 0.7s cubic-bezier(0.3, 0.8, 0.4, 1);
+}
+
+.ah-ride-sway {
+  transform-origin: 120px 90px;
+  animation: ah-sway 5s ease-in-out infinite;
+}
+
+.ah-balloon {
+  transform-box: fill-box;
+  transform-origin: 50% 30%;
+}
+
+.ah-balloon.is-popped {
+  animation: ah-pop 0.28s ease-out forwards;
+}
+
+.ah-splash {
+  animation: ah-splash 0.7s ease-out 0.35s both;
+}
+
+@keyframes ah-sway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.6deg); }
+}
+
+@keyframes ah-pop {
+  0% { transform: scale(1); opacity: 1; }
+  60% { transform: scale(1.3); opacity: 0.7; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+
+@keyframes ah-splash {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.ah-scores {
+  flex: 1 1 0;
+  min-width: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+}
+
+.ah-scores li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+}
+
+.ah-scores li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ah-scores li strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.ah-scores li.is-turn {
+  background: rgba(232, 185, 59, 0.35);
+}
+
+/* ---------- Palabra o frase ---------- */
+
+.ah-text {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 18px;
+  margin: 12px 0 16px;
+}
+
+.ah-word {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ah-tile {
+  flex: 0 1 30px;
+  width: 30px;
+  min-width: 0;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--ink);
+  border-bottom: 3px solid var(--ink-blue);
+}
+
+.ah-tile.is-open {
+  animation: letter-pop 320ms ease;
+}
+
+.ah-tile.is-missed {
+  color: var(--stamp-red);
+  border-bottom-color: var(--stamp-red);
+}
+
+.ah-sign {
+  align-self: flex-end;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 38px;
+}
+
+.ah-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+}
+
+.ah-clock {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-blue);
+}
+
+.ah-clock.is-urgent {
+  color: var(--stamp-red);
+}
+
+.ah-last {
+  min-height: 1.4em;
+  margin: 2px 0 12px;
+  font-size: 14px;
+  color: #5b6680;
+}
+
+/* ---------- Teclado ---------- */
+
+.ah-keyboard {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.ah-keys {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+
+.ah-key {
+  flex: 0 1 44px;
+  min-width: 0;
+  height: 46px;
+  padding: 0;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  background: #fff;
+  border: 1.5px solid rgba(43, 76, 126, 0.25);
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ah-key:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.ah-key.is-hit {
+  opacity: 1;
+  background: #2f8a57;
+  border-color: #2f8a57;
+  color: #fff;
+}
+
+.ah-key.is-miss {
+  opacity: 1;
+  background: #e3e1da;
+  border-color: transparent;
+  color: #8a8f9c;
+  text-decoration: line-through;
+}
+
+.ah-solve-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ah-solve-actions .btn {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ah-ride-move {
+    transition: none;
+  }
+  .ah-ride-sway,
+  .ah-splash,
+  .ah-tile.is-open {
+    animation: none;
+  }
+  .ah-balloon.is-popped {
+    animation: none;
+    opacity: 0;
+  }
+}

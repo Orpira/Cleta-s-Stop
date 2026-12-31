@@ -4,6 +4,7 @@ import { ChangeEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } 
 import { useParams } from 'next/navigation';
 import { supabase, Player } from '@/lib/core/supabaseClient';
 import { getStoredPlayerId, joinRoom } from '@/lib/core/roomActions';
+import { useHostSettings } from '@/lib/core/useHostSettings';
 import { applyRoundScores, upsertLeaderboardResult } from '@/lib/core/scoring';
 import {
   drawRandomLetter,
@@ -23,7 +24,9 @@ import { getStoredSelfie, shrinkSelfie, storeSelfie } from '@/lib/games/shared/s
 import { StopRoom, StopSettings } from '@/lib/games/stop/gameLogic';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
+import { Confetti } from '@/components/ui/Confetti';
 import { Input } from '@/components/ui/Input';
+import { OptionGroup } from '@/components/ui/OptionGroup';
 import { PlayerChip } from '@/components/ui/PlayerChip';
 import { ScoreTable } from '@/components/ui/ScoreTable';
 import { Podium } from '@/components/ui/Podium';
@@ -135,7 +138,7 @@ export default function StopRoomPage() {
 
   const me = players.find((p) => p.id === myPlayerId) || null;
   const isHost = !!me?.is_host;
-  const settings = (room?.settings || {}) as StopSettings;
+  const { settings, updateSettings } = useHostSettings(room?.id, (room?.settings || {}) as StopSettings, isHost);
   const settingsRef = useRef<StopSettings>(settings);
   settingsRef.current = settings;
   const isHostRef = useRef(false);
@@ -511,12 +514,6 @@ export default function StopRoomPage() {
   }
 
   // --- acciones del host: configuración ---
-  async function updateSettings(patch: Partial<StopSettings>) {
-    if (!room) return;
-    const newSettings = { ...settings, ...patch };
-    await supabase.from('rooms').update({ settings: newSettings }).eq('id', room.id);
-  }
-
   // evita repetir letra dentro de la misma partida (rondas ya jugadas en
   // esta sala) y, si es posible, también respecto a partidas recientes en
   // este dispositivo
@@ -854,6 +851,9 @@ function JoinFromLink({
 // ---------------------------------------------------------------
 // Lobby: aquí los propios participantes configuran la partida
 // ---------------------------------------------------------------
+const ROUND_OPTIONS = [3, 5, 8, 12].map((n) => ({ value: n, label: String(n) }));
+const SECONDS_OPTIONS = [30, 45, 60, 90, 120].map((n) => ({ value: n, label: `${n} s` }));
+
 function LobbySettings({
   settings,
   isHost,
@@ -951,23 +951,9 @@ function LobbySettings({
               value={settings.max_players}
               onCommit={(v) => onChange({ max_players: v })}
             />
-            <NumberSetting
-              id="round-seconds"
-              label="Segundos por ronda"
-              min={15}
-              max={180}
-              value={settings.round_seconds}
-              onCommit={(v) => onChange({ round_seconds: v })}
-            />
-            <NumberSetting
-              id="rounds-to-play"
-              label="Nº de rondas"
-              min={1}
-              max={20}
-              value={settings.rounds_to_play}
-              onCommit={(v) => onChange({ rounds_to_play: v })}
-            />
           </div>
+          <OptionGroup label="Rondas" options={ROUND_OPTIONS} value={settings.rounds_to_play} onChange={(rounds_to_play) => onChange({ rounds_to_play })} />
+          <OptionGroup label="Tiempo por ronda" options={SECONDS_OPTIONS} value={settings.round_seconds} onChange={(round_seconds) => onChange({ round_seconds })} />
 
           <div style={{ marginBottom: 18 }}>
             <Button
@@ -1650,53 +1636,5 @@ function FinalResults({ players, me, code }: { players: Player[]; me: Player | n
         <a href="/juegos/stop" style={{ color: 'var(--ink-blue)' }}>Jugar otra partida</a>
       </p>
     </>
-  );
-}
-
-// ---------------------------------------------------------------
-// Confeti del final: piezas de CSS que caen una vez (sin librerías). Se
-// omite si el sistema pide reducir el movimiento.
-// ---------------------------------------------------------------
-const CONFETTI_COLORS = ['var(--stamp-red)', 'var(--highlight)', 'var(--ink-blue)', '#3fa36b', '#e57fb0'];
-
-function Confetti() {
-  const [pieces, setPieces] = useState<
-    { left: number; delay: number; duration: number; color: string; rotate: number; size: number }[]
-  >([]);
-
-  useEffect(() => {
-    if (prefersReducedMotion()) return;
-    setPieces(
-      Array.from({ length: 70 }, () => ({
-        left: Math.random() * 100,
-        delay: Math.random() * 0.8,
-        duration: 2.2 + Math.random() * 1.6,
-        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
-        rotate: Math.random() * 360,
-        size: 6 + Math.random() * 6,
-      }))
-    );
-    const t = setTimeout(() => setPieces([]), 4800);
-    return () => clearTimeout(t);
-  }, []);
-
-  if (pieces.length === 0) return null;
-  return (
-    <div className="confetti" aria-hidden="true">
-      {pieces.map((p, i) => (
-        <span
-          key={i}
-          style={{
-            left: `${p.left}%`,
-            width: p.size,
-            height: p.size * 0.45,
-            background: p.color,
-            animationDelay: `${p.delay}s`,
-            animationDuration: `${p.duration}s`,
-            transform: `rotate(${p.rotate}deg)`,
-          }}
-        />
-      ))}
-    </div>
   );
 }

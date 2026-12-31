@@ -80,6 +80,27 @@ Recomendado: usar un subdominio, por ejemplo `stop.orpira.es`.
 8. Se repite por el número de rondas configurado → marcador final →
    se actualiza el **ranking global top 5** (`/ranking`)
 
+## El Ahorcado (`/juegos/ahorcado`)
+
+De 1 a 8 jugadores. El anfitrión elige los temas, si se adivinan palabras,
+frases o las dos, y quién las pone: la app al azar o un jugador distinto en
+cada ronda (de la lista del tema o una propia). Se juega por turnos: acertar
+una letra da 10 puntos por aparición y repite turno; fallar pincha un globo de
+los seis y pasa el turno. Completarla o resolverla suma 30 (y 10 por cada letra
+que quedara oculta); si nadie la adivina, 50 para quien la puso.
+
+Si se acaban los globos sale una penitencia al azar, para quien pinchó el
+último o para todos los que adivinaban. El anfitrión puede quitar, añadir o
+desactivar penitencias en la sala.
+
+- Penitencias de partida: `lib/games/ahorcado/penances.ts`.
+- Temas y palabras: `lib/games/ahorcado/themes.ts` (añadir un tema ahí basta
+  para que aparezca en la sala).
+- Reglas: `lib/games/ahorcado/gameLogic.ts`. El estado va en `rounds.payload`;
+  no necesita migraciones nuevas.
+- La palabra viaja al navegador de todos (como el resto del MVP sin login): no
+  se ve en pantalla, pero alguien con las herramientas de desarrollo podría leerla.
+
 ## Ranking semanal
 
 El ranking (`/ranking`) va por juego y se reinicia cada lunes de madrugada

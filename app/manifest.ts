@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'orpira · juegos',
     short_name: 'Juegos',
-    description: 'Juega con tus amigos sin instalar nada: Dominó 3D, ¡Stop!, Categorías rápidas, Triki y Puntos y Cajas.',
+    description: 'Juega con tus amigos sin instalar nada: Dominó 3D, ¡Stop!, Categorías rápidas, Triki, Puntos y Cajas y El Ahorcado.',
     lang: 'es',
     start_url: '/juegos',
     scope: '/',
