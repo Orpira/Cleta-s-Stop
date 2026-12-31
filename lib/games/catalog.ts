@@ -90,6 +90,19 @@ export const GAMES: GameInfo[] = [
     emblemBg: 'var(--highlight)',
     emblemColor: '#2c3e50',
   },
+  {
+    slug: 'ahorcado',
+    stage: 'linear-gradient(160deg, #2a9d8f, #12504c)',
+    href: '/juegos/ahorcado',
+    title: 'El Ahorcado',
+    description: 'Elige los temas y adivina la palabra o la frase, letra a letra, antes de quedarte sin globos.',
+    tagline: 'Doce temas, palabras y frases. Seis globos y ni un fallo más.',
+    meta: ['De 1 a 8 jugadores', '12 temas'],
+    screenshot: '/juegos/capturas/ahorcado.webp',
+    emblem: 'A_A',
+    emblemBg: '#2a9d8f',
+    emblemColor: 'var(--paper)',
+  },
 ];
 
 /** Juegos de esta app a los que se puede entrar con un código de sala. */

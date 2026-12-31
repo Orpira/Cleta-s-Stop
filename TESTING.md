@@ -69,8 +69,8 @@ cambiar debajo.
       Un nombre repetido en la sala se rechaza.
 - [ ] "Invitar con un enlace": en móvil abre compartir; en escritorio copia.
 - [ ] Ajustes: vaciar "Máx. de jugadores" y salir del campo deja el valor
-      anterior; 500 segundos se corrige a 180; nunca queda por debajo de los
-      jugadores ya conectados.
+      anterior; nunca queda por debajo de los jugadores ya conectados. Rondas y
+      tiempo se eligen con botones y la partida los respeta.
 - [ ] Modo votación con 1 jugador: "Empezar partida" desactivado con aviso.
 - [ ] Cerrar la pestaña del anfitrión: los demás ven el aviso y, a los ~45 s,
       el jugador conectado más antiguo pasa a ser anfitrión. La ronda en
@@ -99,6 +99,29 @@ cambiar debajo.
 - [ ] Final: confeti, fanfarria y "Has ganado" / puesto.
 - [ ] "Sonidos" desactivado se recuerda al volver a entrar y silencia todo.
 - [ ] Con "reducir movimiento" del sistema activado no hay animaciones.
+
+## El Ahorcado (rama `feat/ahorcado`)
+
+Probado el 2026-12-31 con Playwright y tres sesiones contra un Supabase
+simulado en memoria. Falta repetirlo contra el Supabase real:
+
+- [ ] Entrar por enlace y por código; los ajustes del anfitrión se ven en los
+      demás. Sin temas elegidos no se puede empezar.
+- [ ] Solo salen palabras o frases de los temas y del tipo elegidos.
+- [ ] Acertar repite turno; fallar pincha un globo y pasa el turno. Solo
+      responde el teclado de quien tiene el turno.
+- [ ] Cerrar la pestaña de quien tiene el turno: pasa solo unos 4 s después de
+      agotarse el tiempo, y una única vez.
+- [ ] "Un jugador, por turnos": elige de la lista o escribe la suya (la Ñ
+      cuenta como letra, las tildes no); si no responde, el anfitrión puede
+      dejar que elija la app.
+- [ ] Sin globos: 50 puntos para quien la puso. Los totales cuadran.
+- [ ] Sin globos sale la misma penitencia en todos los móviles; "Cambiar por
+      otra" la cambia en todos y no vuelve a sumar puntos. Si se adivina, no sale.
+- [ ] El anfitrión añade y quita penitencias, y con "Sin penitencias" no salen.
+- [ ] Terminar partida suma una sola partida por jugador en
+      `/ranking?game=ahorcado`.
+- [ ] En solitario no hay reloj.
 
 ## Cómo se corrió la última vez
 

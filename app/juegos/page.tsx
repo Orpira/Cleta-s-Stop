@@ -9,7 +9,7 @@ import { Phone } from '@/components/juegos/Phone';
 export const metadata: Metadata = {
   title: 'Juegos — orpira.es',
   description:
-    'Juega con tus amigos sin instalar nada: Dominó 3D, ¡Stop!, Categorías rápidas, Triki y Puntos y Cajas. Crea una sala y comparte el enlace.',
+    'Juega con tus amigos sin instalar nada: Dominó 3D, ¡Stop!, Categorías rápidas, Triki, Puntos y Cajas y El Ahorcado. Crea una sala y comparte el enlace.',
 };
 
 const STEPS = [
