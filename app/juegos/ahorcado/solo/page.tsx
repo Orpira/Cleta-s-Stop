@@ -1,0 +1,261 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { Player } from '@/lib/core/supabaseClient';
+import {
+  AhorcadoPayload,
+  AhorcadoRound,
+  AhorcadoSettings,
+  createRound,
+  DEFAULT_AHORCADO_SETTINGS,
+  drawEntry,
+  guessLetter,
+  guessSolution,
+  passTurn,
+  playableThemes,
+  POINTS_FINISH,
+  POINTS_PER_LETTER,
+  POINTS_SETTER,
+  startGuessing,
+  withPenance,
+} from '@/lib/games/ahorcado/gameLogic';
+import { BotLevel, botMove } from '@/lib/games/ahorcado/bot';
+import { SOLO_PENANCES } from '@/lib/games/ahorcado/penances';
+import { themeById } from '@/lib/games/ahorcado/themes';
+import { ChooseText } from '@/components/juegos/ahorcado/ChooseText';
+import { GameSettings } from '@/components/juegos/ahorcado/GameSettings';
+import { Guessing } from '@/components/juegos/ahorcado/Guessing';
+import { RoundReview } from '@/components/juegos/ahorcado/RoundReview';
+import { Sheet } from '@/components/ui/Sheet';
+import { Button } from '@/components/ui/Button';
+import { Confetti } from '@/components/ui/Confetti';
+import { OptionGroup } from '@/components/ui/OptionGroup';
+import { Podium } from '@/components/ui/Podium';
+import { Stamp } from '@/components/ui/Stamp';
+
+// Partida contra el bot: todo ocurre en este dispositivo. No crea sala, no
+// usa Supabase y no cuenta para el ranking.
+
+const ME = 'yo';
+const BOT = 'bot';
+const BOT_NAME = 'Globi 🤖';
+const BOT_DELAY_MS = 1700;
+const STORAGE_KEY = 'ahorcado_bot_ajustes';
+
+type SoloSettings = AhorcadoSettings & { level: BotLevel };
+
+const DEFAULTS: SoloSettings = { ...DEFAULT_AHORCADO_SETTINGS, turn_seconds: 0, penances: SOLO_PENANCES, level: 'normal' };
+
+const LEVEL_OPTIONS: { value: BotLevel; label: string }[] = [
+  { value: 'facil', label: 'Fácil' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'dificil', label: 'Difícil' },
+];
+
+function newPlayers(): Player[] {
+  const base = { room_id: '', total_score: 0, connected: true };
+  return [
+    { ...base, id: ME, nickname: 'Tú', is_host: true },
+    { ...base, id: BOT, nickname: BOT_NAME, is_host: false },
+  ];
+}
+
+/** Con "una ronda cada uno" las rondas van a pares, para que sea justo. */
+function evenRounds(settings: SoloSettings): SoloSettings {
+  if (settings.chooser !== 'jugador' || settings.rounds_to_play % 2 === 0) return settings;
+  return { ...settings, rounds_to_play: settings.rounds_to_play + 1 };
+}
+
+export default function AhorcadoSoloPage() {
+  const [settings, setSettings] = useState<SoloSettings>(DEFAULTS);
+  const [players, setPlayers] = useState<Player[]>(newPlayers);
+  const [round, setRound] = useState<AhorcadoRound | null>(null);
+  const [finished, setFinished] = useState(false);
+  // se conservan entre revanchas para no repetir palabras ni penitencias
+  const usedTexts = useRef<string[]>([]);
+  const usedPenances = useRef<string[]>([]);
+  const state = round?.payload;
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved) setSettings({ ...DEFAULTS, ...saved });
+    } catch {
+      /* sin ajustes guardados */
+    }
+  }, []);
+
+  function changeSettings(patch: Partial<SoloSettings>) {
+    const next = evenRounds({ ...settings, ...patch });
+    setSettings(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* solo dura esta visita */
+    }
+  }
+
+  function startRound(number: number) {
+    // compitiendo empiezas tú; por turnos, la primera la pone el bot
+    const order = settings.chooser === 'azar' ? [ME, BOT] : [BOT, ME];
+    let payload = createRound(number, order, settings, usedTexts.current);
+    if (payload.phase === 'choosing' && payload.setter_id === BOT) {
+      const entry = drawEntry(settings, usedTexts.current);
+      if (!entry) return;
+      payload = startGuessing(payload, entry.theme_id, entry.text);
+    }
+    if (payload.text) usedTexts.current.push(payload.text);
+    setRound({ id: `solo-${Date.now()}`, room_id: '', round_number: number, payload, ended_at: null });
+  }
+
+  function startGame() {
+    setPlayers(newPlayers());
+    setFinished(false);
+    startRound(1);
+  }
+
+  /** La penitencia es solo para quien puede cumplirla: el bot se libra. */
+  function drawPenance(payload: AhorcadoPayload): AhorcadoPayload {
+    const mine =
+      settings.penance_mode === 'ultimo' ? payload.last?.player_id === ME : payload.turn_order.includes(ME);
+    if (!mine) return payload;
+    const next = withPenance(payload, settings, usedPenances.current);
+    if (!next.penance) return next;
+    usedPenances.current.push(next.penance.text);
+    return { ...next, penance: { ...next.penance, player_ids: [ME] } };
+  }
+
+  function play(next: AhorcadoPayload | null) {
+    if (!round || !next || next.rev <= round.payload.rev) return;
+    const ended = next.phase === 'done' && round.payload.phase !== 'done';
+    setRound({ ...round, payload: ended ? drawPenance(next) : next });
+    if (ended) setPlayers((prev) => prev.map((p) => ({ ...p, total_score: p.total_score + (next.points[p.id] || 0) })));
+  }
+
+  // turno del bot, con una pausa para que dé tiempo a seguirlo
+  const playRef = useRef(play);
+  playRef.current = play;
+  useEffect(() => {
+    if (!state || state.phase !== 'guessing' || state.turn !== BOT) return;
+    const t = setTimeout(() => playRef.current(botMove(state, BOT, settings.level)), BOT_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [state, settings.level]);
+
+  const nameOf = (id: string | null) => (id === ME ? 'Tú' : BOT_NAME);
+  const theme = themeById(state?.theme_id || '');
+  const inGame = !!round && !finished;
+
+  return (
+    <Sheet brand="orpira.es" maxWidth={560} leaveWarning={inGame ? 'solo' : false}>
+      <div className="ah-head">
+        <h1 className="title">El Ahorcado</h1>
+        <span className="ah-versus">Tú contra {BOT_NAME}</span>
+      </div>
+
+      {!round && (
+        <>
+          <p className="subtitle">Sin sala y sin esperar a nadie. No cuenta para el ranking.</p>
+          <OptionGroup label="Nivel del bot" options={LEVEL_OPTIONS} value={settings.level} onChange={(level) => changeSettings({ level })} />
+          <GameSettings settings={settings} onChange={changeSettings} againstBot />
+          <Button variant="stop" style={{ width: '100%' }} disabled={playableThemes(settings).length === 0} onClick={startGame}>
+            Empezar partida
+          </Button>
+          {playableThemes(settings).length === 0 && <p className="ah-hint">Elige al menos un tema para empezar.</p>}
+          <p className="ah-hint">
+            Cada letra acertada da {POINTS_PER_LETTER} puntos y repite turno. Quien la completa o la resuelve suma {POINTS_FINISH} más.
+            {settings.chooser === 'jugador' && ` Una la pone el bot y la siguiente tú. Si no se adivina, ${POINTS_SETTER} para quien la puso.`}
+          </p>
+        </>
+      )}
+
+      {inGame && state && (
+        <p className="ah-round">
+          Ronda {round.round_number} de {settings.rounds_to_play}
+          {theme && ` · ${theme.icon} ${theme.label}`}
+        </p>
+      )}
+
+      {inGame && state?.phase === 'choosing' && (
+        <ChooseText
+          key={round.id}
+          settings={settings}
+          used={usedTexts.current}
+          busy={false}
+          intro={`Elige qué tiene que adivinar ${BOT_NAME}. No verá la respuesta.`}
+          onChoose={(themeId, text) => {
+            usedTexts.current.push(text);
+            play(startGuessing(state, themeId, text));
+          }}
+        />
+      )}
+
+      {inGame && state?.phase === 'guessing' && (
+        <Guessing
+          key={round.id}
+          round={round}
+          players={players}
+          myId={ME}
+          turnSeconds={settings.turn_seconds}
+          busy={false}
+          nameOf={nameOf}
+          onLetter={(letter) => play(guessLetter(state, ME, letter))}
+          onSolve={(text) => play(guessSolution(state, ME, text))}
+          onTimeout={() => play(passTurn(state))}
+        />
+      )}
+
+      {inGame && state?.phase === 'done' && (
+        <RoundReview
+          key={round.id}
+          round={round}
+          players={players}
+          myId={ME}
+          isHost
+          isLast={round.round_number >= settings.rounds_to_play}
+          busy={false}
+          nameOf={nameOf}
+          onChangePenance={
+            state.penance && settings.penances.length > 1
+              ? () => play({ ...drawPenance(state), rev: state.rev + 1 })
+              : undefined
+          }
+          onNext={() => startRound(round.round_number + 1)}
+          onFinish={() => setFinished(true)}
+        />
+      )}
+
+      {finished && (
+        <SoloResults
+          players={players}
+          onRematch={startGame}
+          onSettings={() => {
+            setRound(null);
+            setFinished(false);
+          }}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+function SoloResults({ players, onRematch, onSettings }: { players: Player[]; onRematch: () => void; onSettings: () => void }) {
+  const mine = players.find((p) => p.id === ME)?.total_score || 0;
+  const bot = players.find((p) => p.id === BOT)?.total_score || 0;
+  const sorted = [...players].sort((a, b) => b.total_score - a.total_score);
+  return (
+    <>
+      {mine > bot && <Confetti />}
+      <div style={{ margin: '14px 0 20px' }}>
+        <Stamp>{mine === bot ? 'EMPATE' : mine > bot ? '¡HAS GANADO!' : 'GANA EL BOT'}</Stamp>
+      </div>
+      <Podium players={sorted} />
+      <div className="row">
+        <Button variant="stop" onClick={onRematch}>Revancha</Button>
+        <Button variant="ghost" onClick={onSettings}>Cambiar ajustes</Button>
+      </div>
+      <p style={{ marginTop: 16 }}>
+        <a href="/juegos/ahorcado" style={{ color: 'var(--ink-blue)' }}>Jugar con amigos en una sala</a>
+      </p>
+    </>
+  );
+}

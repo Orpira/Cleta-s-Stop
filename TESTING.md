@@ -122,6 +122,9 @@ simulado en memoria. Falta repetirlo contra el Supabase real:
 - [ ] Terminar partida suma una sola partida por jugador en
       `/ranking?game=ahorcado`.
 - [ ] En solitario no hay reloj.
+- [ ] Contra el bot (`/juegos/ahorcado/solo`): se juega sin conexión a Supabase,
+      el bot responde solo en su turno, las rondas alternan quién pone la
+      palabra y no aparece nada en el ranking.
 
 ## Cómo se corrió la última vez
 

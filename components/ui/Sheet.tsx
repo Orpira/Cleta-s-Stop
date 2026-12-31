@@ -5,7 +5,7 @@ interface SheetProps {
   brand: string;
   maxWidth?: number;
   /** Pide confirmación al volver a la portada (partida en marcha). */
-  leaveWarning?: boolean;
+  leaveWarning?: boolean | 'solo';
   children: ReactNode;
 }
 

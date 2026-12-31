@@ -29,5 +29,24 @@ export const DEFAULT_PENANCES: string[] = [
   'Los demás te hacen una pregunta y tienes que contestarla.',
 ];
 
+/** Contra el bot no hay público: solo las que se pueden hacer a solas. */
+export const SOLO_PENANCES: string[] = [
+  'Canta el estribillo de tu canción favorita en voz alta.',
+  'Baila 20 segundos sin música.',
+  'Di un trabalenguas tres veces seguidas sin equivocarte.',
+  'Di el abecedario al revés, hasta donde llegues.',
+  'Haz diez saltos o levántate y siéntate diez veces.',
+  'Pon tu mejor cara de foto de carné y aguántala 15 segundos.',
+  'Inventa un poema de cuatro versos sobre un globo pinchado.',
+  'Da las noticias de hoy como si fueras presentador de televisión.',
+  'Dibuja un gato con los ojos cerrados.',
+  'Narra tu próxima jugada como si fuera un partido de fútbol.',
+  'Escribe tu nombre con la otra mano.',
+  'Mándale un mensaje bonito a alguien que quieras.',
+  'Ordena una cosa que tengas a mano.',
+  'Bebe un vaso de agua y brinda por el bot.',
+  'Cuenta de 50 a 0 de tres en tres.',
+];
+
 export const MAX_PENANCES = 60;
 export const MAX_PENANCE_LENGTH = 120;
