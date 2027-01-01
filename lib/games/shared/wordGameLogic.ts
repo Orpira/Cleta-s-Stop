@@ -29,6 +29,8 @@ export interface Answer {
   word: string;
   is_valid: boolean | null;
   points: number;
+  /** Datos propios de cada juego (¡Stop! guarda aquí la revisión automática). */
+  payload?: object | null;
 }
 
 /**

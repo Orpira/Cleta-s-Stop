@@ -73,3 +73,28 @@ export async function joinRoom(
   localStorage.setItem(playerStorageKey(gameType, room.code), player.id);
   return { room: room as Room, player: player as Player };
 }
+
+/**
+ * Otra partida en la misma sala: marcador a cero y de vuelta a la espera. Las
+ * rondas anteriores se conservan (la numeración vuelve a empezar, así que la
+ * última ronda de una sala se busca por started_at, no por round_number).
+ * Si lo pide alguien que no es el anfitrión porque este se fue, toma el relevo.
+ */
+export async function restartRoom(roomId: string, by: Player): Promise<void> {
+  const { data: current, error: readError } = await supabase.from('rooms').select('*').eq('id', roomId).single();
+  if (readError) throw readError;
+  if (current.status !== 'finished') return; // otro se adelantó
+
+  const { error: scoreError } = await supabase.from('players').update({ total_score: 0 }).eq('room_id', roomId);
+  if (scoreError) throw scoreError;
+  if (!by.is_host) {
+    await supabase.from('players').update({ is_host: false }).eq('room_id', roomId).eq('is_host', true);
+    await supabase.from('players').update({ is_host: true }).eq('id', by.id);
+  }
+  const { error: roomError } = await supabase
+    .from('rooms')
+    .update({ status: 'lobby', current_round: 0 })
+    .eq('id', roomId)
+    .eq('status', 'finished');
+  if (roomError) throw roomError;
+}

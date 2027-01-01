@@ -16,6 +16,7 @@ import {
   verticalLineCoords,
   TURN_SECONDS,
 } from '@/lib/games/puntos-cajas/gameLogic';
+import { PlayAgain } from '@/components/juegos/PlayAgain';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -107,7 +108,7 @@ export default function PuntosCajasRoomPage() {
         .from('rounds')
         .select('*')
         .eq('room_id', r.id)
-        .order('round_number', { ascending: false })
+        .order('started_at', { ascending: false })
         .limit(1)
         .maybeSingle();
       if (latestRound) setRound(latestRound as PuntosCajasRound);
@@ -274,7 +275,7 @@ export default function PuntosCajasRoomPage() {
       )}
 
       {/* Estadísticas de jugadores */}
-      {round && round.payload && (
+      {room.status !== 'lobby' && round && round.payload && (
         <div style={{ marginBottom: 12, fontSize: 12 }}>
           {players.map((p) => (
             <span key={p.id} style={{ marginRight: 16 }}>
@@ -320,7 +321,8 @@ export default function PuntosCajasRoomPage() {
         players={players}
         winner={getWinner(round!.payload!.scores)}
         scores={round!.payload!.scores}
-        code={code}
+        me={me}
+        roomId={room.id}
       />
     )}
     </Sheet>
@@ -507,7 +509,7 @@ function Board({
 // ---------------------------------------------------------------
 // Resultado final
 // ---------------------------------------------------------------
-function FinalResults({ players, winner, scores, code }: { players: Player[]; winner: string | 'draw' | null; scores: Record<string, number>; code: string }) {
+function FinalResults({ players, winner, scores, me, roomId }: { me: Player | null; roomId: string; players: Player[]; winner: string | 'draw' | null; scores: Record<string, number> }) {
   // Ordenar por puntuación descendente
   const sorted = [...players].sort((a, b) => (scores[b.id] || 0) - (scores[a.id] || 0));
 
@@ -515,7 +517,7 @@ function FinalResults({ players, winner, scores, code }: { players: Player[]; wi
     winner && winner !== 'draw' ? players.find((p) => p.id === winner)?.nickname : null;
 
   return (
-    <Sheet brand="orpira.es · sala" maxWidth={480}>
+    <>
       <div style={{ marginBottom: 18 }}>
         <Stamp>{winner === 'draw' ? 'EMPATE' : `GANÓ ${(winnerName || '').toUpperCase()}`}</Stamp>
       </div>
@@ -525,10 +527,7 @@ function FinalResults({ players, winner, scores, code }: { players: Player[]; wi
         rows={sorted.map((p) => ({ key: p.id, cells: [p.nickname, scores[p.id] || 0] }))}
       />
 
-      <p style={{ marginTop: 16 }}>
-        <a href="/ranking?game=puntos-cajas" style={{ color: 'var(--ink-blue)' }}>Ver el ranking de Puntos y Cajas →</a>
-        <a href="/juegos/puntos-cajas" style={{ color: 'var(--ink-blue)' }}>Jugar otra partida</a>
-      </p>
-    </Sheet>
+      <PlayAgain roomId={roomId} me={me} gameType="puntos-cajas" />
+    </>
   );
 }

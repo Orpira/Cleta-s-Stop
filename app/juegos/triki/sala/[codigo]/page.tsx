@@ -6,6 +6,7 @@ import { supabase, Player, Room } from '@/lib/core/supabaseClient';
 import { getStoredPlayerId } from '@/lib/core/roomActions';
 import { applyRoundScores, upsertLeaderboardResult } from '@/lib/core/scoring';
 import { Mark, TrikiPayload, TrikiRound, emptyPayload, checkWinner, startingMarkFor } from '@/lib/games/triki/gameLogic';
+import { PlayAgain } from '@/components/juegos/PlayAgain';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
 import { PlayerChip } from '@/components/ui/PlayerChip';
@@ -60,7 +61,7 @@ export default function TrikiRoomPage() {
         .from('rounds')
         .select('*')
         .eq('room_id', r.id)
-        .order('round_number', { ascending: false })
+        .order('started_at', { ascending: false })
         .limit(1)
         .maybeSingle();
       if (latestRound) setRound(latestRound as TrikiRound);
@@ -196,7 +197,7 @@ export default function TrikiRoomPage() {
         />
       )}
 
-      {room.status === 'finished' && <FinalResults players={players} symbolFor={symbolFor} />}
+      {room.status === 'finished' && <FinalResults players={players} symbolFor={symbolFor} me={me} roomId={room.id} />}
     </Sheet>
   );
 }
@@ -330,7 +331,11 @@ function MatchResult({
 function FinalResults({
   players,
   symbolFor,
+  me,
+  roomId,
 }: {
+  me: Player | null;
+  roomId: string;
   players: Player[];
   symbolFor: (p: Player | null) => Mark | null;
 }) {
@@ -344,12 +349,7 @@ function FinalResults({
         headers={['#', 'Jugador', 'Símbolo', 'Victorias']}
         rows={sorted.map((p, i) => ({ key: p.id, cells: [i + 1, p.nickname, symbolFor(p), p.total_score] }))}
       />
-      <p style={{ marginTop: 16 }}>
-        <a href="/ranking?game=triki" style={{ color: 'var(--ink-blue)' }}>Ver el ranking de Triki →</a>
-      </p>
-      <p style={{ marginTop: 8 }}>
-        <a href="/juegos/triki" style={{ color: 'var(--ink-blue)' }}>Jugar otra partida</a>
-      </p>
+      <PlayAgain roomId={roomId} me={me} gameType="triki" />
     </>
   );
 }
