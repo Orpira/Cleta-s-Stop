@@ -1185,6 +1185,23 @@ table.scores td {
   outline-offset: 2px;
 }
 
+/* ---------- Entrada a las salas ---------- */
+
+.entry-join {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.entry-join .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.entry-join .btn {
+  flex: none;
+}
+
 /* ---------- Contra el bot ---------- */
 
 .ah-versus {
@@ -1204,6 +1221,51 @@ table.scores td {
   font-size: 14px;
   color: #5b6680;
   margin: 14px 0;
+}
+
+/* ---------- Condiciones de ¡Stop! y palabras tachadas ---------- */
+
+.rules-title {
+  font-family: 'Kalam', cursive;
+  font-size: 26px;
+  line-height: 1.15;
+  margin: 8px 0 6px;
+}
+
+.rules-list {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.rules-list li + li {
+  margin-top: 6px;
+}
+
+.option-hint {
+  margin: -2px 0 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #5b6680;
+}
+
+.word-struck {
+  font-weight: 700;
+  color: var(--stamp-red);
+  text-decoration-thickness: 2px;
+}
+
+.word-status {
+  margin-left: 8px;
+  font-size: 12px;
+  color: #5b6680;
+}
+
+.word-status.is-struck {
+  display: block;
+  margin-left: 0;
+  color: var(--stamp-red);
 }
 
 /* ---------- Ajustes de ¡Stop! durante la partida ---------- */
@@ -1294,6 +1356,16 @@ table.scores td {
   text-align: center;
   background: rgba(232, 185, 59, 0.24);
   border-radius: 14px;
+}
+
+.ah-penance.is-mine {
+  background: var(--stamp-red);
+  color: #fff;
+}
+
+.ah-penance.is-mine h2,
+.ah-penance.is-mine .ah-link {
+  color: #fff;
 }
 
 .ah-penance h2 {

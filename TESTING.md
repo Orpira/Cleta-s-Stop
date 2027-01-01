@@ -100,6 +100,29 @@ cambiar debajo.
 - [ ] "Sonidos" desactivado se recuerda al volver a entrar y silencia todo.
 - [ ] Con "reducir movimiento" del sistema activado no hay animaciones.
 
+## Otra partida, entrada y penitencias (rama `feat/stop-reglas`)
+
+- [ ] En los cinco juegos: al acabar, "Jugar otra partida en esta sala" lleva a
+      todos a la espera con el mismo código, los mismos jugadores y 0 puntos. Se
+      juega la segunda partida completa y el ranking suma dos partidas.
+- [ ] Recargar durante la segunda partida recupera la ronda correcta.
+- [ ] Sin el anfitrión, a los 20 s otro jugador puede continuar y toma el relevo.
+- [ ] "Crear sala" y "Unirme" funcionan a la primera en los cinco juegos.
+- [ ] La penitencia sale para una sola persona, también con varios jugadores.
+
+## Condiciones de ¡Stop! (rama `feat/stop-reglas`)
+
+- [ ] Antes de empezar, el anfitrión pasa por "Condiciones de la partida"; los
+      demás ven las mismas condiciones en su pantalla, al momento.
+- [ ] Al acabar la ronda salen tachadas, con su motivo y en todos los móviles:
+      "gato o perro", "P.", "perrro", "La vaca" con V no; no se votan y dan 0.
+- [ ] "lulo", "uchuva" y "murcielago" (sin tilde) no se tachan por defecto.
+- [ ] El anfitrión recupera una palabra del diccionario y pasa a votarse.
+- [ ] En modo "El anfitrión", con todas las casillas llenas, se suman puntos.
+
+Las palabras que falten en el diccionario se añaden en
+`lib/games/stop/extraWords.ts`.
+
 ## Portada y ajustes en ronda (rama `feat/portada-juegos`)
 
 - [ ] Al tocar cada ficha cambian el color, la miniatura, la captura y el botón.

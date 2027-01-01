@@ -13,6 +13,7 @@ import {
   guessSolution,
   passTurn,
   playableThemes,
+  roundLoser,
   POINTS_FINISH,
   POINTS_PER_LETTER,
   POINTS_SETTER,
@@ -105,7 +106,7 @@ export default function AhorcadoSoloPage() {
       payload = startGuessing(payload, entry.theme_id, entry.text);
     }
     if (payload.text) usedTexts.current.push(payload.text);
-    setRound({ id: `solo-${Date.now()}`, room_id: '', round_number: number, payload, ended_at: null });
+    setRound({ id: `solo-${Date.now()}`, room_id: '', round_number: number, payload, started_at: new Date().toISOString(), ended_at: null });
   }
 
   function startGame() {
@@ -116,13 +117,11 @@ export default function AhorcadoSoloPage() {
 
   /** La penitencia es solo para quien puede cumplirla: el bot se libra. */
   function drawPenance(payload: AhorcadoPayload): AhorcadoPayload {
-    const mine =
-      settings.penance_mode === 'ultimo' ? payload.last?.player_id === ME : payload.turn_order.includes(ME);
-    if (!mine) return payload;
-    const next = withPenance(payload, settings, usedPenances.current);
-    if (!next.penance) return next;
-    usedPenances.current.push(next.penance.text);
-    return { ...next, penance: { ...next.penance, player_ids: [ME] } };
+    const loser = payload.penance?.player_ids[0] ?? roundLoser(payload);
+    if (loser !== ME) return payload;
+    const next = withPenance({ ...payload }, settings, usedPenances.current);
+    if (next.penance) usedPenances.current.push(next.penance.text);
+    return next;
   }
 
   function play(next: AhorcadoPayload | null) {

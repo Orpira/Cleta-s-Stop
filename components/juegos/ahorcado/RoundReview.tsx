@@ -40,7 +40,8 @@ export function RoundReview({
 }) {
   const state = round.payload;
   const winnerId = state.last?.player_id ?? null;
-  const penitents = state.penance?.player_ids ?? [];
+  const loserId = state.penance?.player_ids[0] ?? null;
+  const iPay = loserId === myId;
   const guessed = state.result === 'guessed';
   const [hostAway, setHostAway] = useState(false);
   const sorted = [...players].sort((a, b) => b.total_score - a.total_score);
@@ -67,11 +68,9 @@ export function RoundReview({
       )}
 
       {state.penance && (
-        <section className="ah-penance" aria-live="polite">
+        <section className={iPay ? 'ah-penance is-mine' : 'ah-penance'} aria-live="polite">
           <h2>
-            {penitents.length === 1 && penitents[0] === myId
-              ? 'Tu penitencia'
-              : `Penitencia para ${penitents.map((id) => nameOf(id)).join(', ')}`}
+            {iPay ? 'Pierdes la ronda. Tu penitencia:' : `${nameOf(loserId)} pierde la ronda. Su penitencia:`}
           </h2>
           <p key={state.penance.text}>{state.penance.text}</p>
           {canContinue && onChangePenance && (

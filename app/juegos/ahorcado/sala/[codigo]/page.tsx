@@ -16,6 +16,7 @@ import {
   guessLetter,
   guessSolution,
   passTurn,
+  penanceModeOf,
   playableThemes,
   POINTS_FINISH,
   POINTS_PER_LETTER,
@@ -28,6 +29,7 @@ import { ChooseText } from '@/components/juegos/ahorcado/ChooseText';
 import { GameSettings } from '@/components/juegos/ahorcado/GameSettings';
 import { Guessing } from '@/components/juegos/ahorcado/Guessing';
 import { RoundReview } from '@/components/juegos/ahorcado/RoundReview';
+import { PlayAgain } from '@/components/juegos/PlayAgain';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
 import { Confetti } from '@/components/ui/Confetti';
@@ -41,9 +43,10 @@ const GAME_TYPE = 'ahorcado';
 
 /** Se queda con la versión más nueva: los eventos pueden llegar desordenados. */
 function newest(prev: AhorcadoRound | null, next: AhorcadoRound): AhorcadoRound {
-  if (!prev || next.round_number > prev.round_number) return next;
-  if (next.id === prev.id && next.payload.rev > prev.payload.rev) return next;
-  return prev;
+  if (!prev) return next;
+  if (next.id === prev.id) return next.payload.rev > prev.payload.rev ? next : prev;
+  // por hora y no por número: al jugar otra partida la numeración se reinicia
+  return next.started_at > prev.started_at ? next : prev;
 }
 
 export default function AhorcadoRoomPage() {
@@ -53,7 +56,7 @@ export default function AhorcadoRoomPage() {
   const [room, setRoom] = useState<Room | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
-  const [round, setRound] = useState<AhorcadoRound | null>(null);
+  const [latestRound, setRound] = useState<AhorcadoRound | null>(null);
   const [usedTexts, setUsedTexts] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -62,6 +65,8 @@ export default function AhorcadoRoomPage() {
 
   const me = players.find((p) => p.id === myPlayerId) || null;
   const isHost = !!me?.is_host;
+  // en la sala de espera no hay ronda, aunque quede la última de otra partida
+  const round = room && room.current_round > 0 ? latestRound : null;
   const { settings, updateSettings } = useHostSettings<AhorcadoSettings>(
     room?.id,
     { ...DEFAULT_AHORCADO_SETTINGS, ...(room?.settings || {}) },
@@ -79,7 +84,7 @@ export default function AhorcadoRoomPage() {
     }
     const [{ data: pls }, { data: rounds }] = await Promise.all([
       supabase.from('players').select('*').eq('room_id', r.id).order('joined_at'),
-      supabase.from('rounds').select('*').eq('room_id', r.id).order('round_number', { ascending: false }),
+      supabase.from('rounds').select('*').eq('room_id', r.id).order('started_at', { ascending: false }),
     ]);
     setRoom(r as Room);
     setPlayers((pls as Player[]) || []);
@@ -146,7 +151,7 @@ export default function AhorcadoRoomPage() {
   async function commit(move: AhorcadoPayload | null) {
     if (!round || !move || !room) return;
     const justEnded = move.phase === 'done' && round.payload.phase !== 'done';
-    const next = justEnded && move.result === 'failed' ? withPenance(move, settings, await usedPenances()) : move;
+    const next = justEnded ? withPenance(move, settings, await usedPenances()) : move;
     const { data, error: saveError } = await supabase
       .from('rounds')
       .update({ payload: next, ...(justEnded && { ended_at: new Date().toISOString() }) })
@@ -342,7 +347,7 @@ export default function AhorcadoRoomPage() {
         />
       )}
 
-      {finished && <FinalResults players={players} me={me} />}
+      {finished && <FinalResults roomId={room.id} players={players} me={me} />}
     </Sheet>
   );
 }
@@ -463,7 +468,7 @@ function Lobby({
           <p className="ah-hint">
             Temas: {playable.map((t) => t.label).join(', ') || 'por elegir'}.{' '}
             {{ mixto: 'Palabras y frases', palabras: 'Palabras', frases: 'Frases' }[settings.content]}
-            , {settings.rounds_to_play} rondas, {settings.turn_seconds} s por turno{settings.penance_mode !== 'no' && settings.penances.length > 0 ? ', con penitencias' : ''}.
+            , {settings.rounds_to_play} rondas, {settings.turn_seconds} s por turno{penanceModeOf(settings) !== 'no' && settings.penances.length > 0 ? ', con penitencias' : ''}.
           </p>
           <p>Esperando a que el anfitrión empiece la partida…</p>
         </>
@@ -480,7 +485,7 @@ function Lobby({
 // ---------------------------------------------------------------
 // Resultado final
 // ---------------------------------------------------------------
-function FinalResults({ players, me }: { players: Player[]; me: Player | null }) {
+function FinalResults({ players, me, roomId }: { roomId: string; players: Player[]; me: Player | null }) {
   const sorted = [...players].sort((a, b) => b.total_score - a.total_score);
   const rest = sorted.slice(3);
   return (
@@ -501,12 +506,7 @@ function FinalResults({ players, me }: { players: Player[]; me: Player | null })
           rows={rest.map((p, i) => ({ key: p.id, cells: [i + 4, p.nickname, p.total_score] }))}
         />
       )}
-      <p style={{ marginTop: 16 }}>
-        <a href="/ranking?game=ahorcado" style={{ color: 'var(--ink-blue)' }}>Ver el ranking de El Ahorcado →</a>
-      </p>
-      <p style={{ marginTop: 8 }}>
-        <a href="/juegos/ahorcado" style={{ color: 'var(--ink-blue)' }}>Jugar otra partida</a>
-      </p>
+      <PlayAgain roomId={roomId} me={me} gameType="ahorcado" />
     </>
   );
 }

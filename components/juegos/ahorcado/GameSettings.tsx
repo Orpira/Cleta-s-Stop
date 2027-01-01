@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { AhorcadoSettings, ChooserMode, ContentMode, entriesFor, PenanceMode, playableThemes } from '@/lib/games/ahorcado/gameLogic';
+import { AhorcadoSettings, ChooserMode, ContentMode, entriesFor, PenanceMode, penanceModeOf, playableThemes } from '@/lib/games/ahorcado/gameLogic';
 import { DEFAULT_PENANCES, MAX_PENANCE_LENGTH, MAX_PENANCES, SOLO_PENANCES } from '@/lib/games/ahorcado/penances';
 import { ALL_THEME_IDS, THEMES } from '@/lib/games/ahorcado/themes';
 import { Button } from '@/components/ui/Button';
@@ -24,16 +24,16 @@ const BOT_CHOOSER_OPTIONS: { value: ChooserMode; label: string }[] = [
 const EVEN_ROUND_OPTIONS = [4, 6, 8, 12].map((n) => ({ value: n, label: String(n) }));
 const NO_LIMIT = { value: 0, label: 'Sin límite' };
 const BOT_PENANCE_OPTIONS: { value: PenanceMode; label: string }[] = [
-  { value: 'ultimo', label: 'Si pincho el último globo' },
-  { value: 'todos', label: 'Siempre que no la adivine' },
+  { value: 'fallo', label: 'Si pincho el último globo' },
+  { value: 'siempre', label: 'Siempre que pierda la ronda' },
   { value: 'no', label: 'Sin penitencias' },
 ];
 const ROUND_OPTIONS = [3, 5, 8, 12].map((n) => ({ value: n, label: String(n) }));
 const SECONDS_OPTIONS = [15, 30, 45, 60].map((n) => ({ value: n, label: `${n} s` }));
 
 const PENANCE_OPTIONS: { value: PenanceMode; label: string }[] = [
-  { value: 'ultimo', label: 'Quien pincha el último globo' },
-  { value: 'todos', label: 'Todos los que adivinaban' },
+  { value: 'fallo', label: 'Si nadie adivina' },
+  { value: 'siempre', label: 'En todas las rondas' },
   { value: 'no', label: 'Sin penitencias' },
 ];
 
@@ -150,8 +150,15 @@ export function GameSettings({
         <OptionGroup label="Quién la elige" options={againstBot ? BOT_CHOOSER_OPTIONS : CHOOSER_OPTIONS} value={settings.chooser} onChange={(chooser) => onChange({ chooser })} />
         <OptionGroup label="Rondas" options={againstBot && settings.chooser === 'jugador' ? EVEN_ROUND_OPTIONS : ROUND_OPTIONS} value={settings.rounds_to_play} onChange={(rounds_to_play) => onChange({ rounds_to_play })} />
         <OptionGroup label="Tiempo por turno" options={againstBot ? [NO_LIMIT, ...SECONDS_OPTIONS] : SECONDS_OPTIONS} value={settings.turn_seconds} onChange={(turn_seconds) => onChange({ turn_seconds })} />
-        <OptionGroup label="Penitencia si no se adivina" options={againstBot ? BOT_PENANCE_OPTIONS : PENANCE_OPTIONS} value={settings.penance_mode} onChange={(penance_mode) => onChange({ penance_mode })} />
-        {settings.penance_mode !== 'no' && (
+        <OptionGroup
+          label="Penitencia para quien pierde la ronda"
+          hint={
+            againstBot
+              ? undefined
+              : 'Solo para una persona: quien pincha el último globo o, si se adivina, quien menos puntos hizo.'
+          }
+          options={againstBot ? BOT_PENANCE_OPTIONS : PENANCE_OPTIONS} value={penanceModeOf(settings)} onChange={(penance_mode) => onChange({ penance_mode })} />
+        {penanceModeOf(settings) !== 'no' && (
           <PenanceList penances={settings.penances} original={againstBot ? SOLO_PENANCES : DEFAULT_PENANCES} onChange={(penances) => onChange({ penances })} />
         )}
     </>

@@ -1,11 +1,14 @@
 /** Ajuste con unas pocas opciones en botones: se elige con un toque. */
 export function OptionGroup<T extends string | number>({
   label,
+  hint,
   options,
   value,
   onChange,
 }: {
   label: string;
+  /** Aclaración corta bajo el título. */
+  hint?: string;
   options: { value: T; label: string; disabled?: boolean }[];
   value: T;
   onChange: (value: T) => void;
@@ -13,6 +16,7 @@ export function OptionGroup<T extends string | number>({
   return (
     <div className="ah-setting" role="group" aria-label={label}>
       <span className="field-label">{label}</span>
+      {hint && <p className="option-hint">{hint}</p>}
       <div className="ah-options">
         {options.map((o) => (
           <button

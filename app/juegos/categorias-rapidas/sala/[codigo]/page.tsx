@@ -24,6 +24,7 @@ import {
   CATEGORY_POOL,
   drawRandomCategories,
 } from '@/lib/games/categorias-rapidas/gameLogic';
+import { PlayAgain } from '@/components/juegos/PlayAgain';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -85,7 +86,7 @@ export default function CategoriasRapidasRoomPage() {
         .from('rounds')
         .select('*')
         .eq('room_id', r.id)
-        .order('round_number', { ascending: false })
+        .order('started_at', { ascending: false })
         .limit(1)
         .maybeSingle();
       if (latestRound && !latestRound.ended_at) {
@@ -390,7 +391,7 @@ export default function CategoriasRapidasRoomPage() {
         />
       )}
 
-      {room.status === 'finished' && <FinalResults players={players} me={me} code={code} />}
+      {room.status === 'finished' && <FinalResults roomId={room.id} players={players} me={me} code={code} />}
     </Sheet>
   );
 }
@@ -849,7 +850,7 @@ function RoundScoreboard({
 // ---------------------------------------------------------------
 // Resultado final
 // ---------------------------------------------------------------
-function FinalResults({ players, me, code }: { players: Player[]; me: Player | null; code: string }) {
+function FinalResults({ players, me, code, roomId }: { roomId: string; players: Player[]; me: Player | null; code: string }) {
   const sorted = [...players].sort((a, b) => b.total_score - a.total_score);
   const mySelfie = getStoredSelfie(GAME_TYPE, code);
   const rest = sorted.slice(3);
@@ -893,12 +894,7 @@ function FinalResults({ players, me, code }: { players: Player[]; me: Player | n
         />
       )}
 
-      <p style={{ marginTop: 16 }}>
-        <a href="/ranking?game=categorias-rapidas" style={{ color: 'var(--ink-blue)' }}>Ver el ranking de Categorías rápidas →</a>
-      </p>
-      <p style={{ marginTop: 8 }}>
-        <a href="/juegos/categorias-rapidas" style={{ color: 'var(--ink-blue)' }}>Jugar otra partida</a>
-      </p>
+      <PlayAgain roomId={roomId} me={me} gameType="categorias-rapidas" />
     </>
   );
 }

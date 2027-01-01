@@ -6,8 +6,11 @@ export type ContentMode = 'palabras' | 'frases' | 'mixto';
 /** Quién pone la palabra: la app al azar o un jugador distinto cada ronda. */
 export type ChooserMode = 'azar' | 'jugador';
 
-/** Quién paga si no se adivina: quien pinchó el último globo o todos los que adivinaban. */
-export type PenanceMode = 'no' | 'ultimo' | 'todos';
+/**
+ * Cuándo hay penitencia. Siempre es para una sola persona: quien pierde la ronda.
+ * - fallo: solo si nadie adivina. - siempre: en todas las rondas.
+ */
+export type PenanceMode = 'no' | 'fallo' | 'siempre';
 
 export interface AhorcadoSettings {
   max_players: number;
@@ -28,7 +31,7 @@ export const DEFAULT_AHORCADO_SETTINGS: AhorcadoSettings = {
   content: 'mixto',
   chooser: 'azar',
   themes: ALL_THEME_IDS,
-  penance_mode: 'ultimo',
+  penance_mode: 'fallo',
   penances: DEFAULT_PENANCES,
 };
 
@@ -64,6 +67,8 @@ export interface AhorcadoPayload {
   turn_started_at: string;
   /** Puntos de esta ronda por jugador. */
   points: Record<string, number>;
+  /** Fallos de esta ronda por jugador. */
+  misses?: Record<string, number>;
   last: LastMove | null;
   result: 'guessed' | 'failed' | null;
   /** Penitencia sorteada al quedarse sin globos, y quién la hace. */
@@ -74,6 +79,7 @@ export interface AhorcadoRound {
   id: string;
   room_id: string;
   round_number: number;
+  started_at: string;
   payload: AhorcadoPayload;
   ended_at: string | null;
 }
@@ -247,18 +253,20 @@ function win(state: AhorcadoPayload, playerId: string, gained: number, last: Las
 
 function fail(state: AhorcadoPayload, last: LastMove, guessed: string[]): AhorcadoPayload {
   const errors = state.errors + 1;
+  const misses = addPoints(state.misses || {}, last.player_id, 1);
   if (errors >= MAX_ERRORS) {
     return advance(state, {
       phase: 'done',
       result: 'failed',
       turn: null,
       errors,
+      misses,
       guessed,
       last,
       points: state.setter_id ? addPoints(state.points, state.setter_id, POINTS_SETTER) : state.points,
     });
   }
-  return advance(state, { errors, guessed, last, turn: nextTurn(state) });
+  return advance(state, { errors, misses, guessed, last, turn: nextTurn(state) });
 }
 
 /** Acertar da puntos y se repite turno; fallar pincha un globo y pasa el turno. */
@@ -294,19 +302,46 @@ export function passTurn(state: AhorcadoPayload): AhorcadoPayload | null {
   return advance(state, { turn: nextTurn(state), last: { player_id: state.turn, kind: 'timeout' } });
 }
 
-/** Sortea una penitencia para la ronda perdida, evitando las ya salidas en la sala. */
+/** Modo de penitencia; las salas antiguas guardaban 'ultimo' o 'todos'. */
+export function penanceModeOf(settings: Pick<AhorcadoSettings, 'penance_mode'>): PenanceMode {
+  const mode: string = settings.penance_mode;
+  return mode === 'no' || mode === 'siempre' ? mode : 'fallo';
+}
+
+/**
+ * Quién pierde la ronda, siempre una sola persona:
+ * - si nadie adivina, quien pinchó el último globo;
+ * - si se adivina, quien menos puntos hizo (a igualdad, quien más falló y, si
+ *   siguen empatados, a suertes). Con un solo jugador adivinando, quien puso la palabra.
+ */
+export function roundLoser(state: AhorcadoPayload): string | null {
+  if (state.result === 'failed') return state.last?.player_id ?? null;
+  if (state.result !== 'guessed') return null;
+  const others = state.turn_order.filter((id) => id !== state.last?.player_id);
+  if (others.length === 0) return state.setter_id;
+  const points = (id: string) => state.points[id] || 0;
+  const misses = (id: string) => state.misses?.[id] || 0;
+  const fewest = Math.min(...others.map(points));
+  const last = others.filter((id) => points(id) === fewest);
+  const most = Math.max(...last.map(misses));
+  return pick(last.filter((id) => misses(id) === most));
+}
+
+/** Sortea la penitencia de quien pierde, evitando las ya salidas en la sala. */
 export function withPenance(
   state: AhorcadoPayload,
   settings: Pick<AhorcadoSettings, 'penance_mode' | 'penances'>,
   used: string[]
 ): AhorcadoPayload {
-  if (state.result !== 'failed' || settings.penance_mode === 'no' || settings.penances.length === 0) return state;
+  const mode = penanceModeOf(settings);
+  if (mode === 'no' || settings.penances.length === 0) return state;
+  if (mode === 'fallo' && state.result !== 'failed') return state;
+  const loser = state.penance?.player_ids[0] ?? roundLoser(state);
+  if (!loser) return state;
+
   const current = state.penance?.text;
   const fresh = settings.penances.filter((p) => !used.includes(p) && p !== current);
   const others = settings.penances.filter((p) => p !== current);
   const text = pick(fresh.length > 0 ? fresh : others.length > 0 ? others : settings.penances);
-  const player_ids =
-    state.penance?.player_ids ??
-    (settings.penance_mode === 'ultimo' && state.last ? [state.last.player_id] : state.turn_order);
-  return { ...state, penance: { text, player_ids } };
+  return { ...state, penance: { text, player_ids: [loser] } };
 }

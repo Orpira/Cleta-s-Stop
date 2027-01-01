@@ -22,6 +22,21 @@ import { createRoundMusic } from '@/lib/games/shared/roundMusic';
 import { createSoundEffects, readSoundPreference, SoundEffects, storeSoundPreference } from '@/lib/games/shared/soundEffects';
 import { getStoredSelfie, shrinkSelfie, storeSelfie } from '@/lib/games/shared/selfieStorage';
 import { StopRoom, StopSettings } from '@/lib/games/stop/gameLogic';
+import { RulesList, RulesScreen } from '@/components/juegos/stop/RulesScreen';
+import {
+  AnswerCheck,
+  canRestore,
+  checkOf,
+  DEFAULT_STOP_RULES,
+  isCancelled,
+  isChecked,
+  judgeAnswers,
+  REASON_TEXT,
+  SpellingResults,
+  StopRules,
+  usesDictionary,
+} from '@/lib/games/stop/rules';
+import { PlayAgain } from '@/components/juegos/PlayAgain';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
 import { Confetti } from '@/components/ui/Confetti';
@@ -139,6 +154,7 @@ export default function StopRoomPage() {
   const me = players.find((p) => p.id === myPlayerId) || null;
   const isHost = !!me?.is_host;
   const { settings, updateSettings } = useHostSettings(room?.id, (room?.settings || {}) as StopSettings, isHost);
+  const rules: StopRules = { ...DEFAULT_STOP_RULES, ...settings.rules };
   const settingsRef = useRef<StopSettings>(settings);
   settingsRef.current = settings;
   const isHostRef = useRef(false);
@@ -171,7 +187,7 @@ export default function StopRoomPage() {
           .from('rounds')
           .select('*')
           .eq('room_id', r.id)
-          .order('round_number', { ascending: false })
+          .order('started_at', { ascending: false })
           .limit(1)
           .maybeSingle();
         if (latestRound) {
@@ -567,7 +583,16 @@ export default function StopRoomPage() {
         resolved = resolved.map((a) => {
           const answerVotes = (votesData || []).filter((v: any) => v.answer_id === a.id);
           const eligibleVoters = players.filter((p) => p.id !== a.player_id).length;
-          const valid = force ? tallyCastVotes(answerVotes) : tallyVotes(answerVotes, eligibleVoters);
+          if (isCancelled(a)) return { ...a, is_valid: false };
+          const inFavour = answerVotes.filter((v: any) => v.valid).length;
+          const total = force ? answerVotes.length : eligibleVoters;
+          const tied = total > 0 && inFavour * 2 === total;
+          const valid =
+            tied && rules.ties === 'vale'
+              ? true
+              : force
+                ? tallyCastVotes(answerVotes)
+                : tallyVotes(answerVotes, eligibleVoters);
           return { ...a, is_valid: valid };
         });
       } else if (settings.validation_mode === 'host' && force) {
@@ -578,13 +603,70 @@ export default function StopRoomPage() {
       const scored = scoreRound(resolved, room.current_letter || '', settings);
 
       for (const a of scored) {
-        await supabase.from('answers').update({ is_valid: a.is_valid, points: a.points }).eq('id', a.id);
+        await supabase.from('answers').update({ is_valid: a.is_valid, points: a.points, payload: { ...checkOf(a), scored: true } }).eq('id', a.id);
       }
 
       await applyRoundScores(players, scored);
     } finally {
       resolvingRef.current = false;
     }
+  }
+
+  // --- condiciones de la partida: al terminar la ronda, el dispositivo del
+  // anfitrión revisa las palabras y guarda el motivo en cada una tachada. Se
+  // repite si llega un guardado tardío con otra palabra ---
+  const [spellNotice, setSpellNotice] = useState('');
+  const pendingCheck =
+    isHost && room?.status === 'round_review' && answers.some((a) => !isChecked(a)) && !answers.some((a) => checkOf(a).scored);
+
+  async function applyRules() {
+    if (!room || !roundId) return;
+    const { data } = await supabase.from('answers').select('*').eq('round_id', roundId);
+    const written = ((data as Answer[]) || []).filter((a) => a.word.trim());
+    if (written.some((a) => checkOf(a).scored)) return;
+
+    let spelling: SpellingResults = {};
+    const words = Array.from(new Set(written.filter((a) => usesDictionary(a.category)).map((a) => a.word.trim())));
+    if (rules.spelling === 'tachar' && words.length > 0) {
+      try {
+        const res = await fetch('/api/ortografia', { method: 'POST', body: JSON.stringify({ words }) });
+        if (!res.ok) throw new Error();
+        spelling = (await res.json()).results;
+        setSpellNotice('');
+      } catch {
+        setSpellNotice('No se pudo consultar el diccionario: en esta ronda, las palabras mal escritas las decidís vosotros.');
+      }
+    }
+
+    const verdicts = judgeAnswers(written, settings.categories, room.current_letter || '', rules, spelling);
+    for (const a of written) {
+      const prev = checkOf(a);
+      const same = prev.checked === a.word;
+      const reason = verdicts.get(a.id) ?? null;
+      if (same && (prev.reason ?? null) === reason) continue;
+      const next: AnswerCheck = { checked: a.word, reason, restored: same && prev.restored };
+      await supabase.from('answers').update({ is_valid: reason && !next.restored ? false : null, payload: next }).eq('id', a.id);
+    }
+    const { data: fresh } = await supabase.from('answers').select('*').eq('round_id', roundId);
+    if (fresh) setAnswers(fresh as Answer[]);
+  }
+
+  const applyRulesRef = useRef(applyRules);
+  applyRulesRef.current = applyRules;
+  useEffect(() => {
+    if (!pendingCheck) return;
+    // un respiro para que lleguen los últimos guardados de los demás
+    const t = setTimeout(() => applyRulesRef.current(), 900);
+    return () => clearTimeout(t);
+  }, [pendingCheck, answers]);
+
+  // el diccionario tarda en cargar la primera vez: se pide al empezar la ronda
+  useEffect(() => {
+    if (isHost && room?.status === 'playing' && rules.spelling === 'tachar') fetch('/api/ortografia').catch(() => {});
+  }, [isHost, room?.status, rules.spelling]);
+
+  async function restoreAnswer(answer: Answer) {
+    await supabase.from('answers').update({ is_valid: null, payload: { ...checkOf(answer), restored: true } }).eq('id', answer.id);
   }
 
   // el resto se entera de que el anfitrión cambió el tiempo en plena ronda
@@ -731,6 +813,7 @@ export default function StopRoomPage() {
           onChange={updateSettings}
           onStart={startGame}
           code={code}
+          rules={rules}
         />
       )}
 
@@ -745,6 +828,15 @@ export default function StopRoomPage() {
           meId={myPlayerId}
         />
       )}
+
+      {room.current_round > 0 && room.status !== 'finished' && (
+        <details className="round-settings">
+          <summary>📋 Condiciones de la partida</summary>
+          <RulesList rules={rules} validationMode={settings.validation_mode} />
+        </details>
+      )}
+
+      {spellNotice && isHost && room.status === 'round_review' && <p className="notice" role="status">{spellNotice}</p>}
 
       {room.status === 'playing' && (
         <GameBoard
@@ -776,6 +868,8 @@ export default function StopRoomPage() {
           me={me}
           onVote={castVote}
           onHostDecision={castHostDecision}
+          rules={rules}
+          onRestore={restoreAnswer}
           isHost={isHost}
           onResolve={resolveRoundScores}
           onContinue={continueAfterReview}
@@ -784,7 +878,7 @@ export default function StopRoomPage() {
         />
       )}
 
-      {room.status === 'finished' && <FinalResults players={players} me={me} code={code} />}
+      {room.status === 'finished' && <FinalResults roomId={room.id} players={players} me={me} code={code} />}
 
       {stopFlash && (
         <div className="stop-flash" aria-hidden="true">
@@ -932,6 +1026,7 @@ function LobbySettings({
   onChange,
   onStart,
   code,
+  rules,
 }: {
   settings: StopSettings;
   isHost: boolean;
@@ -940,10 +1035,10 @@ function LobbySettings({
   onChange: (patch: Partial<StopSettings>) => void;
   onStart: () => void;
   code: string;
+  rules: StopRules;
 }) {
+  const [step, setStep] = useState<'ajustes' | 'condiciones'>('ajustes');
   const [shareMsg, setShareMsg] = useState('');
-  const needsMorePlayers = settings.validation_mode === 'vote' && players.length < 2;
-
   async function shareLink() {
     const url = `${window.location.origin}/juegos/stop/sala/${code}`;
     if (navigator.share) {
@@ -962,11 +1057,24 @@ function LobbySettings({
     }
   }
 
-  const validationOptions: { value: ValidationMode; label: string }[] = [
-    { value: 'vote', label: 'Votación entre jugadores' },
-    { value: 'host', label: 'El anfitrión decide' },
-    { value: 'auto_nonempty', label: 'Automático (empieza por la letra)' },
-  ];
+  function goTo(next: 'ajustes' | 'condiciones') {
+    setStep(next);
+    window.scrollTo({ top: 0 });
+  }
+
+  if (isHost && step === 'condiciones') {
+    return (
+      <RulesScreen
+        rules={rules}
+        validationMode={settings.validation_mode}
+        playerCount={players.length}
+        onRules={(patch) => onChange({ rules: { ...rules, ...patch } })}
+        onValidation={(validation_mode) => onChange({ validation_mode })}
+        onBack={() => goTo('ajustes')}
+        onStart={onStart}
+      />
+    );
+  }
 
   return (
     <>
@@ -996,22 +1104,6 @@ function LobbySettings({
 
       {isHost ? (
         <>
-          <div style={{ marginBottom: 18 }}>
-            <span className="field-label">Cómo se validan las palabras</span>
-            <div className="row">
-              {validationOptions.map((opt) => (
-                <Button
-                  key={opt.value}
-                  variant={settings.validation_mode === opt.value ? 'primary' : 'ghost'}
-                  style={{ fontSize: 13 }}
-                  onClick={() => onChange({ validation_mode: opt.value })}
-                >
-                  {opt.label}
-                </Button>
-              ))}
-            </div>
-          </div>
-
           <div className="row" style={{ marginBottom: 18 }}>
             <NumberSetting
               id="max-players"
@@ -1038,17 +1130,16 @@ function LobbySettings({
             </p>
           </div>
 
-          <Button variant="stop" style={{ width: '100%' }} onClick={onStart} disabled={needsMorePlayers}>
-            Empezar partida
+          <Button variant="stop" style={{ width: '100%' }} onClick={() => goTo('condiciones')}>
+            Siguiente: condiciones
           </Button>
-          {needsMorePlayers && (
-            <p style={{ fontSize: 12, color: '#6b7590', marginTop: 8 }}>
-              Con votación hacen falta al menos 2 jugadores. Invita a alguien o elige otro modo de validación.
-            </p>
-          )}
         </>
       ) : (
-        <p>Esperando a que el anfitrión configure e inicie la partida…</p>
+        <>
+          <h2 className="rules-title">Condiciones de la partida</h2>
+          <RulesList rules={rules} validationMode={settings.validation_mode} />
+          <p>Esperando a que el anfitrión empiece. Si no estáis de acuerdo con algo, es el momento de decirlo.</p>
+        </>
       )}
     </>
   );
@@ -1419,6 +1510,8 @@ function RoundReview({
   me,
   onVote,
   onHostDecision,
+  rules,
+  onRestore,
   isHost,
   onResolve,
   onContinue,
@@ -1433,6 +1526,8 @@ function RoundReview({
   me: Player | null;
   onVote: (answerId: string, valid: boolean) => void;
   onHostDecision: (answerId: string, valid: boolean) => void;
+  rules: StopRules;
+  onRestore: (answer: Answer) => void;
   isHost: boolean;
   onResolve: (force?: boolean) => void;
   onContinue: () => void;
@@ -1441,8 +1536,11 @@ function RoundReview({
 }) {
   const myVote = (answerId: string) => votes.find((v) => v.answer_id === answerId && v.voter_id === me?.id)?.valid;
   const nameOf = (id: string) => players.find((p) => p.id === id)?.nickname || '—';
-  const isResolved = answers.length > 0 && answers.every((a) => a.is_valid !== null && a.is_valid !== undefined);
-  const readyToValidate = isRoundFullyValidated(answers, players, votes, validationMode);
+  const isResolved = answers.length > 0 && answers.every((a) => checkOf(a).scored);
+  const checking = !isResolved && answers.some((a) => !isChecked(a));
+  const readyToValidate =
+    !checking && isRoundFullyValidated(answers.filter((a) => !isCancelled(a)), players, votes, validationMode);
+  const cancelledCount = answers.filter(isCancelled).length;
   const pendingCount = answers.filter((a) => {
     if (!a.word.trim() || (a.is_valid !== null && a.is_valid !== undefined)) return false;
     if (validationMode === 'host') return true;
@@ -1472,6 +1570,13 @@ function RoundReview({
         {stoppedByName ? `${stoppedByName} cantó ¡Stop!` : 'Se acabó el tiempo.'} Revisión de la ronda.
       </p>
 
+      {checking && <p className="notice" role="status">Revisando las palabras con las condiciones acordadas…</p>}
+      {!checking && cancelledCount > 0 && (
+        <p className="notice">
+          {cancelledCount === 1 ? 'Hay 1 palabra tachada' : `Hay ${cancelledCount} palabras tachadas`} por las condiciones de la partida.
+        </p>
+      )}
+
       {isResolved && me && (
         <div className="round-points" role="status">
           Tu ronda: <strong>+{myRoundPoints} pts</strong>
@@ -1491,13 +1596,21 @@ function RoundReview({
 
               let status: string | null = null;
               if (decided) {
-                status = a.is_valid ? `✓ válida · +${a.points} pts` : '✗ no válida · 0 pts';
+                status = !hasWord
+                  ? '0 pts'
+                  : isCancelled(a)
+                    ? REASON_TEXT[checkOf(a).reason!]
+                    : a.is_valid
+                      ? `✓ válida${isResolved ? ` · +${a.points} pts` : ''}`
+                      : '✗ no válida';
               } else if (hasWord && validationMode === 'vote') {
                 status = `${voteCount}/${eligibleVoters} votos`;
               }
 
-              const canVote = !decided && hasWord && validationMode === 'vote' && a.player_id !== me?.id;
-              const canHostDecide = !decided && hasWord && validationMode === 'host' && isHost;
+              const struck = hasWord && decided && !a.is_valid;
+              const canUndo = isHost && !isResolved && canRestore(a, rules);
+              const canVote = !checking && !decided && hasWord && validationMode === 'vote' && a.player_id !== me?.id;
+              const canHostDecide = !checking && !decided && hasWord && validationMode === 'host' && isHost;
 
               return (
                 <PlayerChip
@@ -1531,11 +1644,16 @@ function RoundReview({
                           No válida
                         </Button>
                       </span>
+                    ) : canUndo ? (
+                      <Button variant="ghost" style={{ fontSize: 12, padding: '6px 10px' }} onClick={() => onRestore(a)}>
+                        Recuperar
+                      </Button>
                     ) : undefined
                   }
                 >
-                  {nameOf(a.player_id)}: <strong>{a.word || '(vacío)'}</strong>
-                  {status && <span style={{ marginLeft: 8, fontSize: 12, color: '#6b7590' }}>{status}</span>}
+                  {nameOf(a.player_id)}:{' '}
+                  {struck ? <s className="word-struck">{a.word}</s> : <strong>{a.word || '(vacío)'}</strong>}
+                  {status && <span className={struck ? 'word-status is-struck' : 'word-status'}>{status}</span>}
                 </PlayerChip>
               );
             })}
@@ -1547,7 +1665,7 @@ function RoundReview({
           <Button variant="primary" style={{ width: '100%' }} onClick={() => onResolve()} disabled={!readyToValidate}>
             Validar y calcular puntos
           </Button>
-          {!readyToValidate && (
+          {!readyToValidate && !checking && (
             <>
               <p style={{ fontSize: 12, color: '#6b7590', marginTop: 8 }}>
                 Faltan {pendingCount} respuesta{pendingCount === 1 ? '' : 's'} por validar.
@@ -1647,7 +1765,7 @@ function RoundScoreboard({
 // ---------------------------------------------------------------
 // Resultado final
 // ---------------------------------------------------------------
-function FinalResults({ players, me, code }: { players: Player[]; me: Player | null; code: string }) {
+function FinalResults({ players, me, code, roomId }: { roomId: string; players: Player[]; me: Player | null; code: string }) {
   const sorted = [...players].sort((a, b) => b.total_score - a.total_score);
   const mySelfie = getStoredSelfie(GAME_TYPE, code);
   const rest = sorted.slice(3);
@@ -1699,12 +1817,7 @@ function FinalResults({ players, me, code }: { players: Player[]; me: Player | n
         />
       )}
 
-      <p style={{ marginTop: 16 }}>
-        <a href="/ranking?game=stop" style={{ color: 'var(--ink-blue)' }}>Ver el ranking de ¡Stop! →</a>
-      </p>
-      <p style={{ marginTop: 8 }}>
-        <a href="/juegos/stop" style={{ color: 'var(--ink-blue)' }}>Jugar otra partida</a>
-      </p>
+      <PlayAgain roomId={roomId} me={me} gameType="stop" />
     </>
   );
 }
