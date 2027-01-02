@@ -23,7 +23,6 @@ export function RoundReview({
   isLast,
   busy,
   nameOf,
-  onChangePenance,
   onNext,
   onFinish,
 }: {
@@ -34,14 +33,11 @@ export function RoundReview({
   isLast: boolean;
   busy: boolean;
   nameOf: (id: string | null) => string;
-  onChangePenance?: () => void;
   onNext: () => void;
   onFinish: () => void;
 }) {
   const state = round.payload;
   const winnerId = state.last?.player_id ?? null;
-  const loserId = state.penance?.player_ids[0] ?? null;
-  const iPay = loserId === myId;
   const guessed = state.result === 'guessed';
   const [hostAway, setHostAway] = useState(false);
   const sorted = [...players].sort((a, b) => b.total_score - a.total_score);
@@ -65,20 +61,6 @@ export function RoundReview({
         <p className="ah-hint" style={{ textAlign: 'center' }}>
           Nadie la adivinó: {POINTS_SETTER} puntos para {state.setter_id === myId ? 'ti' : nameOf(state.setter_id)}.
         </p>
-      )}
-
-      {state.penance && (
-        <section className={iPay ? 'ah-penance is-mine' : 'ah-penance'} aria-live="polite">
-          <h2>
-            {iPay ? 'Pierdes la ronda. Tu penitencia:' : `${nameOf(loserId)} pierde la ronda. Su penitencia:`}
-          </h2>
-          <p key={state.penance.text}>{state.penance.text}</p>
-          {canContinue && onChangePenance && (
-            <button type="button" className="ah-link" onClick={onChangePenance} disabled={busy}>
-              Cambiar por otra
-            </button>
-          )}
-        </section>
       )}
 
       <ScoreTable

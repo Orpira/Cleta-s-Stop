@@ -3,6 +3,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createRoom, joinRoom } from '@/lib/core/roomActions';
+import { useNickname } from '@/lib/core/useNickname';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
@@ -22,7 +23,7 @@ export function RoomEntry({
   children?: ReactNode;
 }) {
   const router = useRouter();
-  const [nickname, setNickname] = useState('');
+  const [nickname, setNickname] = useNickname();
   const [joinCode, setJoinCode] = useState('');
   const [invited, setInvited] = useState(false);
   const [loading, setLoading] = useState<'create' | 'join' | null>(null);

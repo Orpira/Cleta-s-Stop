@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { supabase, Player, Room } from '@/lib/core/supabaseClient';
 import { getStoredPlayerId, joinRoom } from '@/lib/core/roomActions';
+import { useNickname } from '@/lib/core/useNickname';
 import { useHostSettings } from '@/lib/core/useHostSettings';
 import { applyRoundScores, upsertLeaderboardResult } from '@/lib/core/scoring';
 import {
@@ -12,6 +13,8 @@ import {
   AhorcadoSettings,
   chooseForAbsentSetter,
   createRound,
+  drawPenance,
+  gameLoser,
   DEFAULT_AHORCADO_SETTINGS,
   guessLetter,
   guessSolution,
@@ -22,13 +25,13 @@ import {
   POINTS_PER_LETTER,
   POINTS_SETTER,
   startGuessing,
-  withPenance,
 } from '@/lib/games/ahorcado/gameLogic';
 import { themeById } from '@/lib/games/ahorcado/themes';
 import { ChooseText } from '@/components/juegos/ahorcado/ChooseText';
 import { GameSettings } from '@/components/juegos/ahorcado/GameSettings';
 import { Guessing } from '@/components/juegos/ahorcado/Guessing';
 import { RoundReview } from '@/components/juegos/ahorcado/RoundReview';
+import { Penance } from '@/components/juegos/ahorcado/Penance';
 import { PlayAgain } from '@/components/juegos/PlayAgain';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
@@ -151,10 +154,9 @@ export default function AhorcadoRoomPage() {
   async function commit(move: AhorcadoPayload | null) {
     if (!round || !move || !room) return;
     const justEnded = move.phase === 'done' && round.payload.phase !== 'done';
-    const next = justEnded ? withPenance(move, settings, await usedPenances()) : move;
     const { data, error: saveError } = await supabase
       .from('rounds')
-      .update({ payload: next, ...(justEnded && { ended_at: new Date().toISOString() }) })
+      .update({ payload: move, ...(justEnded && { ended_at: new Date().toISOString() }) })
       .eq('id', round.id)
       .eq('payload->>rev', String(round.payload.rev))
       .select();
@@ -167,22 +169,58 @@ export default function AhorcadoRoomPage() {
 
     if (justEnded) {
       const { data: fresh } = await supabase.from('players').select('*').eq('room_id', room.id).order('joined_at');
-      const scored = Object.entries(next.points).map(([player_id, points]) => ({ player_id, points }));
+      const scored = Object.entries(move.points).map(([player_id, points]) => ({ player_id, points }));
       await applyRoundScores((fresh as Player[]) || players, scored);
       await supabase.from('rooms').update({ status: 'round_review' }).eq('id', room.id).neq('status', 'finished');
     }
   }
 
-  async function usedPenances(): Promise<string[]> {
+  /** Todas las rondas de la sala, de la más nueva a la más antigua. */
+  async function roomRounds(): Promise<AhorcadoRound[]> {
     if (!room) return [];
-    const { data } = await supabase.from('rounds').select('*').eq('room_id', room.id);
-    return ((data as AhorcadoRound[]) || []).map((r) => r.payload.penance?.text || '').filter(Boolean);
+    const { data, error: loadError } = await supabase
+      .from('rounds')
+      .select('*')
+      .eq('room_id', room.id)
+      .order('started_at', { ascending: false });
+    if (loadError) throw loadError;
+    return (data as AhorcadoRound[]) || [];
+  }
+
+  const penancesIn = (rounds: AhorcadoRound[]) => rounds.map((r) => r.payload.penance?.text || '').filter(Boolean);
+
+  /**
+   * Sortea la penitencia al terminar la partida y la guarda en la última ronda,
+   * antes de cerrar la sala, para que todos vean la misma. Si otro se adelantó
+   * (rev), vale la suya.
+   */
+  async function assignPenance() {
+    if (!room || penanceModeOf(settings) === 'no') return;
+    const all = await roomRounds();
+    // la sala conserva las rondas de partidas anteriores: solo cuentan las de esta
+    const game = all.slice(0, room.current_round);
+    const last = game[0];
+    if (!last || last.payload.phase !== 'done' || last.payload.penance) return;
+    const loser = gameLoser(game.map((r) => r.payload), players.map((p) => p.id));
+    const text = loser && drawPenance(settings, penancesIn(all));
+    if (!loser || !text) return;
+    const payload: AhorcadoPayload = { ...last.payload, rev: last.payload.rev + 1, penance: { text, player_ids: [loser] } };
+    const { data, error: saveError } = await supabase
+      .from('rounds')
+      .update({ payload })
+      .eq('id', last.id)
+      .eq('payload->>rev', String(last.payload.rev))
+      .select();
+    if (saveError) throw saveError;
+    if (data && data[0]) setRound((prev) => newest(prev, data[0] as AhorcadoRound));
+    else await load();
   }
 
   async function changePenance() {
-    if (!round) return;
-    const next = withPenance(round.payload, settings, await usedPenances());
-    await commit({ ...next, rev: round.payload.rev + 1 });
+    const penance = round?.payload.penance;
+    if (!round || !penance) return;
+    const text = drawPenance(settings, penancesIn(await roomRounds()), penance.text);
+    if (text) await commit({ ...round.payload, rev: round.payload.rev + 1, penance: { ...penance, text } });
   }
 
   // --- partida ---
@@ -216,6 +254,7 @@ export default function AhorcadoRoomPage() {
 
   async function finishGame() {
     if (!room) return;
+    await assignPenance();
     const { data } = await supabase
       .from('rooms')
       .update({ status: 'finished' })
@@ -341,13 +380,21 @@ export default function AhorcadoRoomPage() {
           isLast={round.round_number >= settings.rounds_to_play}
           busy={busy}
           nameOf={nameOf}
-          onChangePenance={settings.penances.length > 1 ? () => exclusive(changePenance) : undefined}
           onNext={() => exclusive(startRound)}
           onFinish={() => exclusive(finishGame)}
         />
       )}
 
-      {finished && <FinalResults roomId={room.id} players={players} me={me} />}
+      {finished && (
+        <FinalResults
+          roomId={room.id}
+          players={players}
+          me={me}
+          penance={round?.payload.penance}
+          busy={busy}
+          onChangePenance={settings.penances.length > 1 ? () => exclusive(changePenance) : undefined}
+        />
+      )}
     </Sheet>
   );
 }
@@ -356,7 +403,7 @@ export default function AhorcadoRoomPage() {
 // Quien abre el enlace de la sala sin haber entrado antes
 // ---------------------------------------------------------------
 function JoinForm({ code, onJoined }: { code: string; onJoined: (playerId: string) => void }) {
-  const [nickname, setNickname] = useState('');
+  const [nickname, setNickname] = useNickname();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -381,7 +428,7 @@ function JoinForm({ code, onJoined }: { code: string; onJoined: (playerId: strin
       <Input
         id="ah-nick"
         placeholder="¿Cómo te llamas?"
-        maxLength={20}
+        maxLength={24}
         value={nickname}
         onChange={(e) => setNickname(e.target.value)}
         style={{ marginBottom: 16 }}
@@ -485,7 +532,22 @@ function Lobby({
 // ---------------------------------------------------------------
 // Resultado final
 // ---------------------------------------------------------------
-function FinalResults({ players, me, roomId }: { roomId: string; players: Player[]; me: Player | null }) {
+function FinalResults({
+  players,
+  me,
+  roomId,
+  penance,
+  busy,
+  onChangePenance,
+}: {
+  roomId: string;
+  players: Player[];
+  me: Player | null;
+  penance: AhorcadoPayload['penance'];
+  busy: boolean;
+  onChangePenance?: () => void;
+}) {
+  const loser = players.find((p) => p.id === penance?.player_ids[0]);
   const sorted = [...players].sort((a, b) => b.total_score - a.total_score);
   const rest = sorted.slice(3);
   return (
@@ -504,6 +566,16 @@ function FinalResults({ players, me, roomId }: { roomId: string; players: Player
         <ScoreTable
           headers={['#', 'Jugador', 'Puntos']}
           rows={rest.map((p, i) => ({ key: p.id, cells: [i + 4, p.nickname, p.total_score] }))}
+        />
+      )}
+      {penance && loser && (
+        <Penance
+          text={penance.text}
+          loserName={loser.nickname}
+          isMine={loser.id === me?.id}
+          isHost={!!me?.is_host}
+          busy={busy}
+          onChange={me ? onChangePenance : undefined}
         />
       )}
       <PlayAgain roomId={roomId} me={me} gameType="ahorcado" />

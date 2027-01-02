@@ -9,16 +9,15 @@ import {
   createRound,
   DEFAULT_AHORCADO_SETTINGS,
   drawEntry,
+  drawPenance,
   guessLetter,
   guessSolution,
   passTurn,
   playableThemes,
-  roundLoser,
   POINTS_FINISH,
   POINTS_PER_LETTER,
   POINTS_SETTER,
   startGuessing,
-  withPenance,
 } from '@/lib/games/ahorcado/gameLogic';
 import { BotLevel, botMove } from '@/lib/games/ahorcado/bot';
 import { SOLO_PENANCES } from '@/lib/games/ahorcado/penances';
@@ -26,6 +25,7 @@ import { themeById } from '@/lib/games/ahorcado/themes';
 import { ChooseText } from '@/components/juegos/ahorcado/ChooseText';
 import { GameSettings } from '@/components/juegos/ahorcado/GameSettings';
 import { Guessing } from '@/components/juegos/ahorcado/Guessing';
+import { Penance } from '@/components/juegos/ahorcado/Penance';
 import { RoundReview } from '@/components/juegos/ahorcado/RoundReview';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
@@ -72,6 +72,7 @@ export default function AhorcadoSoloPage() {
   const [players, setPlayers] = useState<Player[]>(newPlayers);
   const [round, setRound] = useState<AhorcadoRound | null>(null);
   const [finished, setFinished] = useState(false);
+  const [penance, setPenance] = useState<string | null>(null);
   // se conservan entre revanchas para no repetir palabras ni penitencias
   const usedTexts = useRef<string[]>([]);
   const usedPenances = useRef<string[]>([]);
@@ -112,22 +113,27 @@ export default function AhorcadoSoloPage() {
   function startGame() {
     setPlayers(newPlayers());
     setFinished(false);
+    setPenance(null);
     startRound(1);
   }
 
-  /** La penitencia es solo para quien puede cumplirla: el bot se libra. */
-  function drawPenance(payload: AhorcadoPayload): AhorcadoPayload {
-    const loser = payload.penance?.player_ids[0] ?? roundLoser(payload);
-    if (loser !== ME) return payload;
-    const next = withPenance({ ...payload }, settings, usedPenances.current);
-    if (next.penance) usedPenances.current.push(next.penance.text);
-    return next;
+  function newPenance() {
+    const text = drawPenance(settings, usedPenances.current, penance ?? undefined);
+    if (text) usedPenances.current.push(text);
+    setPenance(text);
+  }
+
+  /** La penitencia sale solo aquí, y solo si pierdes: el bot se libra. */
+  function finishGame() {
+    const total = (id: string) => players.find((p) => p.id === id)?.total_score || 0;
+    if (total(ME) < total(BOT)) newPenance();
+    setFinished(true);
   }
 
   function play(next: AhorcadoPayload | null) {
     if (!round || !next || next.rev <= round.payload.rev) return;
     const ended = next.phase === 'done' && round.payload.phase !== 'done';
-    setRound({ ...round, payload: ended ? drawPenance(next) : next });
+    setRound({ ...round, payload: next });
     if (ended) setPlayers((prev) => prev.map((p) => ({ ...p, total_score: p.total_score + (next.points[p.id] || 0) })));
   }
 
@@ -213,19 +219,16 @@ export default function AhorcadoSoloPage() {
           isLast={round.round_number >= settings.rounds_to_play}
           busy={false}
           nameOf={nameOf}
-          onChangePenance={
-            state.penance && settings.penances.length > 1
-              ? () => play({ ...drawPenance(state), rev: state.rev + 1 })
-              : undefined
-          }
           onNext={() => startRound(round.round_number + 1)}
-          onFinish={() => setFinished(true)}
+          onFinish={finishGame}
         />
       )}
 
       {finished && (
         <SoloResults
           players={players}
+          penance={penance}
+          onChangePenance={settings.penances.length > 1 ? newPenance : undefined}
           onRematch={startGame}
           onSettings={() => {
             setRound(null);
@@ -237,7 +240,19 @@ export default function AhorcadoSoloPage() {
   );
 }
 
-function SoloResults({ players, onRematch, onSettings }: { players: Player[]; onRematch: () => void; onSettings: () => void }) {
+function SoloResults({
+  players,
+  penance,
+  onChangePenance,
+  onRematch,
+  onSettings,
+}: {
+  players: Player[];
+  penance: string | null;
+  onChangePenance?: () => void;
+  onRematch: () => void;
+  onSettings: () => void;
+}) {
   const mine = players.find((p) => p.id === ME)?.total_score || 0;
   const bot = players.find((p) => p.id === BOT)?.total_score || 0;
   const sorted = [...players].sort((a, b) => b.total_score - a.total_score);
@@ -248,6 +263,7 @@ function SoloResults({ players, onRematch, onSettings }: { players: Player[]; on
         <Stamp>{mine === bot ? 'EMPATE' : mine > bot ? '¡HAS GANADO!' : 'GANA EL BOT'}</Stamp>
       </div>
       <Podium players={sorted} />
+      {penance && <Penance text={penance} loserName="Tú" isMine isHost busy={false} onChange={onChangePenance} />}
       <div className="row">
         <Button variant="stop" onClick={onRematch}>Revancha</Button>
         <Button variant="ghost" onClick={onSettings}>Cambiar ajustes</Button>

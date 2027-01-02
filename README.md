@@ -89,9 +89,9 @@ una letra da 10 puntos por aparición y repite turno; fallar pincha un globo de
 los seis y pasa el turno. Completarla o resolverla suma 30 (y 10 por cada letra
 que quedara oculta); si nadie la adivina, 50 para quien la puso.
 
-La penitencia es para una sola persona, quien pierde la ronda: quien pinchó el
-último globo o, si se adivina, quien menos puntos hizo. Por defecto solo sale si
-nadie adivina. El anfitrión puede editar la lista o desactivarla.
+La penitencia sale solo al terminar la partida, nunca entre rondas, y es para una
+sola persona: quien menos puntos suma (a igualdad, quien más falló). Contra el
+bot solo sale si sumas menos puntos que él. El anfitrión puede editar la lista o desactivarla.
 
 También se puede jugar contra un bot en `/juegos/ahorcado/solo`: sin sala, sin
 Supabase y sin contar para el ranking. El bot (`lib/games/ahorcado/bot.ts`)

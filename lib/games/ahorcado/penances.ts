@@ -1,4 +1,4 @@
-// Penitencias para cuando nadie adivina la palabra. Todas se pueden hacer en
+// Penitencias para quien pierde la partida. Todas se pueden hacer en
 // persona o por videollamada, sin material, sin riesgo y para cualquier edad.
 // Es la lista de partida: en cada sala el anfitrión puede quitar y añadir.
 
@@ -7,7 +7,7 @@ export const DEFAULT_PENANCES: string[] = [
   'Baila 20 segundos sin música.',
   'Imita a un animal hasta que alguien lo adivine.',
   'Cuenta un chiste. Si nadie se ríe, cuenta otro.',
-  'Habla como un robot hasta que acabe la próxima ronda.',
+  'Habla como un robot durante dos minutos.',
   'Di un trabalenguas tres veces seguidas sin equivocarte.',
   'Dile algo bonito a cada jugador.',
   'Imita a otro jugador hasta que adivinen quién es.',
@@ -18,7 +18,7 @@ export const DEFAULT_PENANCES: string[] = [
   'Pon tu mejor cara de foto de carné y aguántala 15 segundos.',
   'Inventa un poema de cuatro versos sobre quien tienes más cerca.',
   'Representa una película con mímica hasta que la adivinen.',
-  'Habla cantando hasta tu próximo turno.',
+  'Habla cantando durante un minuto.',
   'Vende un objeto que tengas a mano como en la teletienda.',
   'Cuenta algo de ti que nadie de la partida sepa.',
   'Aguanta un minuto sin reírte mientras los demás lo intentan.',
@@ -40,7 +40,7 @@ export const SOLO_PENANCES: string[] = [
   'Inventa un poema de cuatro versos sobre un globo pinchado.',
   'Da las noticias de hoy como si fueras presentador de televisión.',
   'Dibuja un gato con los ojos cerrados.',
-  'Narra tu próxima jugada como si fuera un partido de fútbol.',
+  'Narra lo que ves a tu alrededor como si fuera un partido de fútbol.',
   'Escribe tu nombre con la otra mano.',
   'Mándale un mensaje bonito a alguien que quieras.',
   'Ordena una cosa que tengas a mano.',

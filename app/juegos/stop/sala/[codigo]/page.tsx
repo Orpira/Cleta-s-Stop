@@ -4,6 +4,7 @@ import { ChangeEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } 
 import { useParams } from 'next/navigation';
 import { supabase, Player } from '@/lib/core/supabaseClient';
 import { getStoredPlayerId, joinRoom } from '@/lib/core/roomActions';
+import { useNickname } from '@/lib/core/useNickname';
 import { useHostSettings } from '@/lib/core/useHostSettings';
 import { applyRoundScores, upsertLeaderboardResult } from '@/lib/core/scoring';
 import {
@@ -904,7 +905,7 @@ function JoinFromLink({
   inProgress: boolean;
   onJoin: (nickname: string) => Promise<void>;
 }) {
-  const [nickname, setNickname] = useState('');
+  const [nickname, setNickname] = useNickname();
   const [loading, setLoading] = useState(false);
   const [joinError, setJoinError] = useState('');
   const full = players.length >= maxPlayers;

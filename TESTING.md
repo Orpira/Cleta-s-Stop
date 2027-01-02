@@ -108,6 +108,8 @@ cambiar debajo.
 - [ ] Recargar durante la segunda partida recupera la ronda correcta.
 - [ ] Sin el anfitrión, a los 20 s otro jugador puede continuar y toma el relevo.
 - [ ] "Crear sala" y "Unirme" funcionan a la primera en los cinco juegos.
+- [ ] El nombre escrito en un juego ya sale puesto en los demás y al recargar; al
+      cerrar la pestaña se olvida.
 - [ ] La penitencia sale para una sola persona, también con varios jugadores.
 
 ## Condiciones de ¡Stop! (rama `feat/stop-reglas`)
@@ -148,8 +150,9 @@ simulado en memoria. Falta repetirlo contra el Supabase real:
       cuenta como letra, las tildes no); si no responde, el anfitrión puede
       dejar que elija la app.
 - [ ] Sin globos: 50 puntos para quien la puso. Los totales cuadran.
-- [ ] Sin globos sale la misma penitencia en todos los móviles; "Cambiar por
-      otra" la cambia en todos y no vuelve a sumar puntos. Si se adivina, no sale.
+- [ ] Entre rondas no sale ninguna penitencia, se adivine o no. En el resultado
+      final sale la misma en todos los móviles, para quien menos puntos suma;
+      "Cambiar por otra" la cambia en todos y no vuelve a sumar puntos.
 - [ ] El anfitrión añade y quita penitencias, y con "Sin penitencias" no salen.
 - [ ] Terminar partida suma una sola partida por jugador en
       `/ranking?game=ahorcado`.
