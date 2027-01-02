@@ -22,11 +22,13 @@ import {
 import { BotLevel, botMove } from '@/lib/games/ahorcado/bot';
 import { SOLO_PENANCES } from '@/lib/games/ahorcado/penances';
 import { themeById } from '@/lib/games/ahorcado/themes';
+import { useAhorcadoSound } from '@/lib/games/ahorcado/useAhorcadoSound';
 import { ChooseText } from '@/components/juegos/ahorcado/ChooseText';
 import { GameSettings } from '@/components/juegos/ahorcado/GameSettings';
 import { Guessing } from '@/components/juegos/ahorcado/Guessing';
 import { Penance } from '@/components/juegos/ahorcado/Penance';
 import { RoundReview } from '@/components/juegos/ahorcado/RoundReview';
+import { SoundToggle } from '@/components/juegos/ahorcado/SoundToggle';
 import { Sheet } from '@/components/ui/Sheet';
 import { Button } from '@/components/ui/Button';
 import { Confetti } from '@/components/ui/Confetti';
@@ -125,8 +127,7 @@ export default function AhorcadoSoloPage() {
 
   /** La penitencia sale solo aquí, y solo si pierdes: el bot se libra. */
   function finishGame() {
-    const total = (id: string) => players.find((p) => p.id === id)?.total_score || 0;
-    if (total(ME) < total(BOT)) newPenance();
+    if (totalOf(ME) < totalOf(BOT)) newPenance();
     setFinished(true);
   }
 
@@ -149,12 +150,21 @@ export default function AhorcadoSoloPage() {
   const nameOf = (id: string | null) => (id === ME ? 'Tú' : BOT_NAME);
   const theme = themeById(state?.theme_id || '');
   const inGame = !!round && !finished;
+  const totalOf = (id: string) => players.find((p) => p.id === id)?.total_score || 0;
+  const { soundOn, toggleSound, countdownTick } = useAhorcadoSound({
+    ready: true,
+    round,
+    finished,
+    myId: ME,
+    lost: totalOf(ME) < totalOf(BOT),
+  });
 
   return (
     <Sheet brand="orpira.es" maxWidth={560} leaveWarning={inGame ? 'solo' : false}>
       <div className="ah-head">
         <h1 className="title">El Ahorcado</h1>
         <span className="ah-versus">Tú contra {BOT_NAME}</span>
+        <SoundToggle on={soundOn} onToggle={toggleSound} />
       </div>
 
       {!round && (
@@ -206,6 +216,7 @@ export default function AhorcadoSoloPage() {
           onLetter={(letter) => play(guessLetter(state, ME, letter))}
           onSolve={(text) => play(guessSolution(state, ME, text))}
           onTimeout={() => play(passTurn(state))}
+          onCountdown={countdownTick}
         />
       )}
 

@@ -1093,6 +1093,27 @@ table.scores td {
   font-size: 22px;
 }
 
+.ah-sound {
+  min-height: 44px;
+  padding: 0 4px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-blue);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.ah-sound[aria-pressed='false'] {
+  opacity: 0.65;
+}
+
+.ah-sound:focus-visible {
+  outline: 3px solid var(--highlight);
+  outline-offset: 2px;
+}
+
 .ah-round {
   margin: 0 0 8px;
   font-size: 14px;

@@ -157,6 +157,9 @@ simulado en memoria. Falta repetirlo contra el Supabase real:
 - [ ] Terminar partida suma una sola partida por jugador en
       `/ranking?game=ahorcado`.
 - [ ] En solitario no hay reloj.
+- [ ] Sonidos, con la página ya tocada: acierto, globo, aviso de turno, últimos
+      5 s, palabra adivinada, caída al lago y final de partida, en todos los
+      móviles. "Sonidos" los silencia y se recuerda. Al recargar no suena nada.
 - [ ] Contra el bot (`/juegos/ahorcado/solo`): se juega sin conexión a Supabase,
       el bot responde solo en su turno, las rondas alternan quién pone la
       palabra y no aparece nada en el ranking.

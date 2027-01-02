@@ -61,6 +61,27 @@ export function createSoundEffects() {
     osc.stop(t0 + duration + 0.02);
   }
 
+  /** Ruido filtrado: la parte "seca" de un globo que estalla o de un chapuzón. */
+  function noise(start: number, duration: number, gain: number, from: number, to: number) {
+    const c = ctx;
+    if (!c || !enabled) return;
+    const t0 = c.currentTime + start;
+    const buffer = c.createBuffer(1, Math.ceil(c.sampleRate * duration), c.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    const filter = c.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(from, t0);
+    filter.frequency.exponentialRampToValueAtTime(to, t0 + duration);
+    const g = c.createGain();
+    g.gain.setValueAtTime(gain, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    src.connect(filter).connect(g).connect(c.destination);
+    src.start(t0);
+  }
+
   function ready(): boolean {
     return enabled && !!ctx && ctx.state === 'running';
   }
@@ -119,6 +140,52 @@ export function createSoundEffects() {
       tone(1046.5, 0.5, 0.6, 0.1, 'triangle');
       tone(783.99, 0.5, 0.6, 0.07, 'triangle');
       vibrate([60, 40, 60, 40, 120]);
+    },
+    /** Letra acertada: una campanita por cada vez que sale (hasta 5). */
+    letterHit(count: number) {
+      if (!ready()) return;
+      [659.25, 783.99, 987.77, 1174.66, 1318.51]
+        .slice(0, Math.max(1, count))
+        .forEach((f, i) => tone(f, i * 0.08, 0.2, 0.1, 'triangle'));
+    },
+    /** Un globo estalla. */
+    balloonPop() {
+      if (ready()) {
+        noise(0, 0.12, 0.35, 6000, 500);
+        tone(320, 0, 0.12, 0.16, 'triangle', 70);
+      }
+      vibrate(50);
+    },
+    /** La cesta cae al lago. */
+    splash(delay = 0) {
+      if (ready()) {
+        tone(620, delay, 0.4, 0.08, 'sine', 120);
+        noise(delay + 0.4, 0.7, 0.28, 2400, 200);
+      }
+      vibrate([60, 340, 120]);
+    },
+    /** Te toca: dos notas suaves. */
+    turnCue(delay = 0) {
+      if (!ready()) return;
+      tone(587.33, delay, 0.14, 0.08, 'sine');
+      tone(880, delay + 0.12, 0.22, 0.08, 'sine');
+    },
+    /** Se acabó el tiempo del turno. */
+    timeUp() {
+      if (ready()) tone(330, 0, 0.3, 0.09, 'triangle', 165);
+    },
+    /** Palabra adivinada: el globo sube. */
+    roundSolved() {
+      if (!ready()) return;
+      [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => tone(f, i * 0.09, 0.24, 0.1, 'triangle'));
+      vibrate([40, 30, 80]);
+    },
+    /** Pierdes la partida: cuatro notas que bajan, en tono de broma. */
+    sadEnding() {
+      if (!ready()) return;
+      [392, 369.99, 349.23].forEach((f, i) => tone(f, i * 0.28, 0.26, 0.1, 'triangle'));
+      tone(329.63, 0.84, 0.8, 0.11, 'triangle', 261.63);
+      vibrate([80, 60, 80]);
     },
     dispose() {
       if (ctx) {
