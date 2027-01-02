@@ -45,6 +45,7 @@ export function Guessing({
   onLetter,
   onSolve,
   onTimeout,
+  onCountdown,
 }: {
   round: AhorcadoRound;
   players: Player[];
@@ -55,6 +56,8 @@ export function Guessing({
   onLetter: (letter: string) => void;
   onSolve: (text: string) => void;
   onTimeout: () => void;
+  /** Últimos segundos de mi turno. */
+  onCountdown?: (secondsLeft: number) => void;
 }) {
   const state = round.payload;
   const myTurn = state.turn === myId;
@@ -67,6 +70,11 @@ export function Guessing({
 
   const left = useTurnSeconds(`${round.id}-${state.rev}`, turnSeconds, timed);
   const shownSeconds = Math.max(0, Math.ceil(left));
+
+  const countdown = timed && myTurn && shownSeconds >= 1 && shownSeconds <= 5 ? shownSeconds : null;
+  useEffect(() => {
+    if (countdown !== null) onCountdown?.(countdown);
+  }, [countdown, onCountdown]);
 
   // Cada uno pasa su propio turno; si no responde, lo pasa cualquier otro
   // unos segundos después (commit solo deja entrar a uno).

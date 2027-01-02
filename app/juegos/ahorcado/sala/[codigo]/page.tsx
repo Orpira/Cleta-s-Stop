@@ -27,10 +27,12 @@ import {
   startGuessing,
 } from '@/lib/games/ahorcado/gameLogic';
 import { themeById } from '@/lib/games/ahorcado/themes';
+import { useAhorcadoSound } from '@/lib/games/ahorcado/useAhorcadoSound';
 import { ChooseText } from '@/components/juegos/ahorcado/ChooseText';
 import { GameSettings } from '@/components/juegos/ahorcado/GameSettings';
 import { Guessing } from '@/components/juegos/ahorcado/Guessing';
 import { RoundReview } from '@/components/juegos/ahorcado/RoundReview';
+import { SoundToggle } from '@/components/juegos/ahorcado/SoundToggle';
 import { Penance } from '@/components/juegos/ahorcado/Penance';
 import { PlayAgain } from '@/components/juegos/PlayAgain';
 import { Sheet } from '@/components/ui/Sheet';
@@ -76,6 +78,13 @@ export default function AhorcadoRoomPage() {
     isHost,
     () => setNotice('No se pudieron guardar los ajustes.')
   );
+  const { soundOn, toggleSound, countdownTick } = useAhorcadoSound({
+    ready: !!room && !!me,
+    round,
+    finished: room?.status === 'finished',
+    myId: myPlayerId,
+    lost: !!myPlayerId && round?.payload.penance?.player_ids[0] === myPlayerId,
+  });
   const nameOf = (id: string | null) => players.find((p) => p.id === id)?.nickname || 'Alguien';
 
   // --- carga inicial (y al volver a la pestaña) + tiempo real ---
@@ -293,6 +302,7 @@ export default function AhorcadoRoomPage() {
       <div className="ah-head">
         <h1 className="title">El Ahorcado</h1>
         <span className="code-display">{room.code}</span>
+        <SoundToggle on={soundOn} onToggle={toggleSound} />
       </div>
 
       {notice && <p className="notice" role="alert">{notice}</p>}
@@ -367,6 +377,7 @@ export default function AhorcadoRoomPage() {
           onLetter={(letter) => exclusive(() => commit(guessLetter(round.payload, me.id, letter)))}
           onSolve={(text) => exclusive(() => commit(guessSolution(round.payload, me.id, text)))}
           onTimeout={() => exclusive(() => commit(passTurn(round.payload)))}
+          onCountdown={countdownTick}
         />
       )}
 
